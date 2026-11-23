@@ -3,6 +3,18 @@ create extension if not exists "postgis" with schema "extensions";
 
 create type "gender" as enum ('male', 'female');
 
+-- Whether every path sits in the member's own folder of the profile-photos
+-- bucket ("<member id>/..."), so no one can show another member's photos.
+create function "in_own_photo_folder"("member" uuid, "paths" text[])
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+    select coalesce(bool_and(starts_with(p, member::text || '/')), true)
+    from unnest(paths) as p;
+$$;
+
 -- One row per member, keyed to their auth account. Created during onboarding.
 -- Other members never read this table directly: they see a profile_card
 -- (see 07_matching.sql), which shows age instead of birthday and
@@ -16,7 +28,12 @@ create table "profiles" (
     "gender" "gender" not null,
     "location" extensions.geography(point, 4326) not null,
     "about" text not null default '' check (char_length("about") <= 1000),
-    "photo_url" text,
+    -- Storage paths in the profile-photos bucket (see 09_photos.sql).
+    -- The profile photo is required to appear in matches; up to three more.
+    "profile_photo_path" text check ("in_own_photo_folder"("id", array["profile_photo_path"])),
+    "photo_paths" text[] not null default '{}' check (
+        cardinality("photo_paths") <= 3 and "in_own_photo_folder"("id", "photo_paths")
+    ),
     -- Inactive members neither see matches nor appear in anyone else's.
     "is_active" boolean not null default true,
 
@@ -232,7 +249,8 @@ create type "profile_card" as (
     "name" text,
     "age" int,
     "about" text,
-    "photo_url" text,
+    "profile_photo" text, -- storage path; the app turns paths into signed URLs
+    "photos" text[],
     "distance_km" int,
     "answers" jsonb -- [{question_id, category, prompt, answer}] in question order
 );
@@ -240,7 +258,8 @@ create type "profile_card" as (
 -- The members `viewer` can be matched with, nearest first: active, of the
 -- other gender, within the viewer's age and distance preferences, not
 -- blocked either way, and with no connection between them yet.
--- Both must have confirmed their email and phone. Every connection starts
+-- Both must have a profile photo and have confirmed their email and phone.
+-- Every connection starts
 -- here, and confirmations are never revoked, so this one check covers
 -- requests, responses and messages too.
 create function "matches_for"("viewer" uuid)
@@ -262,6 +281,7 @@ as $$
     join auth.users tu on tu.id = t.id
     where v.id = viewer
       and v.is_active
+      and v.profile_photo_path is not null and t.profile_photo_path is not null
       and vu.email_confirmed_at is not null and vu.phone_confirmed_at is not null
       and tu.email_confirmed_at is not null and tu.phone_confirmed_at is not null
       and not public.is_blocked(v.id, t.id)
@@ -285,7 +305,8 @@ as $$
         t.name,
         extract(year from age(t.birthday))::int,
         t.about,
-        t.photo_url,
+        t.profile_photo_path,
+        t.photo_paths,
         round(extensions.st_distance(v.location, t.location) / 1000)::int,
         coalesce((
             select jsonb_agg(jsonb_build_object(
@@ -321,9 +342,31 @@ as $$
     order by m.distance_m;
 $$;
 
--- One member's card, if the signed-in member may see it: a current match, or
--- anyone they share a connection with (so history survives parting ways).
--- Returns null otherwise, including when either has blocked the other.
+-- Whether the signed-in member may see this member's profile and photos:
+-- themselves, a current match, or anyone they share a connection with (so
+-- history survives parting ways). Never when either has blocked the other.
+create function "can_view_profile"("profile_id" uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select can_view_profile.profile_id = auth.uid()
+        or (
+            not public.is_blocked(auth.uid(), can_view_profile.profile_id)
+            and (
+                exists (select 1 from public.matches_for(auth.uid()) m where m.profile_id = can_view_profile.profile_id)
+                or exists (
+                    select 1 from public.connections c
+                    where (c.requester_id = auth.uid() and c.recipient_id = can_view_profile.profile_id)
+                       or (c.recipient_id = auth.uid() and c.requester_id = can_view_profile.profile_id)
+                )
+            )
+        );
+$$;
+
+-- One member's card, if the signed-in member may see it; null otherwise.
 create function "get_profile"("profile_id" uuid)
 returns "profile_card"
 language sql
@@ -332,18 +375,11 @@ security definer
 set search_path = ''
 as $$
     select public.profile_card_for(auth.uid(), get_profile.profile_id)
-    where not public.is_blocked(auth.uid(), get_profile.profile_id)
-      and (
-          exists (select 1 from public.matches_for(auth.uid()) m where m.profile_id = get_profile.profile_id)
-          or exists (
-              select 1 from public.connections c
-              where (c.requester_id = auth.uid() and c.recipient_id = get_profile.profile_id)
-                 or (c.recipient_id = auth.uid() and c.requester_id = get_profile.profile_id)
-          )
-      );
+    where public.can_view_profile(get_profile.profile_id);
 $$;
 
 revoke execute on function "get_matches"() from public, anon;
+revoke execute on function "can_view_profile"(uuid) from public, anon;
 revoke execute on function "get_profile"(uuid) from public, anon;
 
 -- schemas/08_connection_actions.sql
@@ -435,24 +471,62 @@ revoke execute on function "request_connection"(uuid) from public, anon;
 revoke execute on function "respond_to_connection"(uuid, boolean) from public, anon;
 revoke execute on function "part_ways"(uuid, text) from public, anon;
 
--- schemas/09_accounts.sql
--- Permanently delete the signed-in member's account and everything tied to it:
--- profile, answers, blocks, connections, and the messages in those
--- connections (so the conversation disappears for the other member as well).
--- Store subscriptions are separate; the app must tell members to cancel there.
-create function "delete_account"()
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-    if auth.uid() is null then
-        raise exception 'Not signed in';
-    end if;
-    delete from auth.users where id = auth.uid();
-end;
-$$;
+-- schemas/09_photos.sql
+-- Profile photos live in a private bucket, one folder per member:
+-- profile-photos/<member id>/<file>. The app reads them through signed URLs,
+-- which Storage only issues to members allowed to see that profile.
+insert into storage.buckets ("id", "name", "public", "file_size_limit", "allowed_mime_types")
+values (
+    'profile-photos', 'profile-photos', false, 5242880, -- 5 MiB
+    array['image/jpeg', 'image/png', 'image/webp', 'image/heic']
+);
 
-revoke execute on function "delete_account"() from public, anon;
+create policy "Members upload photos to their own folder" on storage.objects
+    for insert to authenticated
+    with check (
+        "bucket_id" = 'profile-photos'
+        and (storage.foldername("name"))[1] = (select auth.uid())::text
+    );
+
+create policy "Members replace their own photos" on storage.objects
+    for update to authenticated
+    using ("bucket_id" = 'profile-photos' and "owner_id" = (select auth.uid())::text)
+    with check (
+        "bucket_id" = 'profile-photos'
+        and (storage.foldername("name"))[1] = (select auth.uid())::text
+    );
+
+create policy "Members delete their own photos" on storage.objects
+    for delete to authenticated
+    using ("bucket_id" = 'profile-photos' and "owner_id" = (select auth.uid())::text);
+
+create policy "Members see photos of profiles they can see" on storage.objects
+    for select to authenticated
+    using ("bucket_id" = 'profile-photos' and public.can_view_profile("owner_id"::uuid));
+
+-- schemas/10_feedback.sql
+create type "feedback_kind" as enum ('bug', 'idea', 'other');
+
+-- What members tell the team from inside the app. Tied to the account rather
+-- than the profile, so members can send it before finishing onboarding.
+-- Kept (anonymised) if the member later deletes their account.
+-- The team reads it in the Supabase dashboard; members see only their own.
+create table "feedback" (
+    "id" uuid primary key default gen_random_uuid(),
+    "created_at" timestamptz not null default now(),
+    "member_id" uuid default auth.uid() references auth.users ("id") on delete set null,
+    "kind" "feedback_kind" not null,
+    "body" text not null check (char_length(trim("body")) between 1 and 5000),
+    -- Filled in by the app, to make bug reports reproducible.
+    "platform" text, -- ios, android or web
+    "app_version" text
+);
+
+alter table "feedback" enable row level security;
+
+create policy "Members send feedback as themselves" on "feedback"
+    for insert to authenticated with check ("member_id" = (select auth.uid()));
+
+create policy "Members read their own feedback" on "feedback"
+    for select to authenticated using ("member_id" = (select auth.uid()));
 

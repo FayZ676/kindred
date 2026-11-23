@@ -2,6 +2,18 @@ create extension if not exists "postgis" with schema "extensions";
 
 create type "gender" as enum ('male', 'female');
 
+-- Whether every path sits in the member's own folder of the profile-photos
+-- bucket ("<member id>/..."), so no one can show another member's photos.
+create function "in_own_photo_folder"("member" uuid, "paths" text[])
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+    select coalesce(bool_and(starts_with(p, member::text || '/')), true)
+    from unnest(paths) as p;
+$$;
+
 -- One row per member, keyed to their auth account. Created during onboarding.
 -- Other members never read this table directly: they see a profile_card
 -- (see 07_matching.sql), which shows age instead of birthday and
@@ -15,7 +27,12 @@ create table "profiles" (
     "gender" "gender" not null,
     "location" extensions.geography(point, 4326) not null,
     "about" text not null default '' check (char_length("about") <= 1000),
-    "photo_url" text,
+    -- Storage paths in the profile-photos bucket (see 09_photos.sql).
+    -- The profile photo is required to appear in matches; up to three more.
+    "profile_photo_path" text check ("in_own_photo_folder"("id", array["profile_photo_path"])),
+    "photo_paths" text[] not null default '{}' check (
+        cardinality("photo_paths") <= 3 and "in_own_photo_folder"("id", "photo_paths")
+    ),
     -- Inactive members neither see matches nor appear in anyone else's.
     "is_active" boolean not null default true,
 

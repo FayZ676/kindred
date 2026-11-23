@@ -5,7 +5,8 @@ create type "profile_card" as (
     "name" text,
     "age" int,
     "about" text,
-    "photo_url" text,
+    "profile_photo" text, -- storage path; the app turns paths into signed URLs
+    "photos" text[],
     "distance_km" int,
     "answers" jsonb -- [{question_id, category, prompt, answer}] in question order
 );
@@ -13,7 +14,8 @@ create type "profile_card" as (
 -- The members `viewer` can be matched with, nearest first: active, of the
 -- other gender, within the viewer's age and distance preferences, not
 -- blocked either way, and with no connection between them yet.
--- Both must have confirmed their email and phone. Every connection starts
+-- Both must have a profile photo and have confirmed their email and phone.
+-- Every connection starts
 -- here, and confirmations are never revoked, so this one check covers
 -- requests, responses and messages too.
 create function "matches_for"("viewer" uuid)
@@ -35,6 +37,7 @@ as $$
     join auth.users tu on tu.id = t.id
     where v.id = viewer
       and v.is_active
+      and v.profile_photo_path is not null and t.profile_photo_path is not null
       and vu.email_confirmed_at is not null and vu.phone_confirmed_at is not null
       and tu.email_confirmed_at is not null and tu.phone_confirmed_at is not null
       and not public.is_blocked(v.id, t.id)
@@ -58,7 +61,8 @@ as $$
         t.name,
         extract(year from age(t.birthday))::int,
         t.about,
-        t.photo_url,
+        t.profile_photo_path,
+        t.photo_paths,
         round(extensions.st_distance(v.location, t.location) / 1000)::int,
         coalesce((
             select jsonb_agg(jsonb_build_object(
@@ -94,9 +98,31 @@ as $$
     order by m.distance_m;
 $$;
 
--- One member's card, if the signed-in member may see it: a current match, or
--- anyone they share a connection with (so history survives parting ways).
--- Returns null otherwise, including when either has blocked the other.
+-- Whether the signed-in member may see this member's profile and photos:
+-- themselves, a current match, or anyone they share a connection with (so
+-- history survives parting ways). Never when either has blocked the other.
+create function "can_view_profile"("profile_id" uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select can_view_profile.profile_id = auth.uid()
+        or (
+            not public.is_blocked(auth.uid(), can_view_profile.profile_id)
+            and (
+                exists (select 1 from public.matches_for(auth.uid()) m where m.profile_id = can_view_profile.profile_id)
+                or exists (
+                    select 1 from public.connections c
+                    where (c.requester_id = auth.uid() and c.recipient_id = can_view_profile.profile_id)
+                       or (c.recipient_id = auth.uid() and c.requester_id = can_view_profile.profile_id)
+                )
+            )
+        );
+$$;
+
+-- One member's card, if the signed-in member may see it; null otherwise.
 create function "get_profile"("profile_id" uuid)
 returns "profile_card"
 language sql
@@ -105,16 +131,9 @@ security definer
 set search_path = ''
 as $$
     select public.profile_card_for(auth.uid(), get_profile.profile_id)
-    where not public.is_blocked(auth.uid(), get_profile.profile_id)
-      and (
-          exists (select 1 from public.matches_for(auth.uid()) m where m.profile_id = get_profile.profile_id)
-          or exists (
-              select 1 from public.connections c
-              where (c.requester_id = auth.uid() and c.recipient_id = get_profile.profile_id)
-                 or (c.recipient_id = auth.uid() and c.requester_id = get_profile.profile_id)
-          )
-      );
+    where public.can_view_profile(get_profile.profile_id);
 $$;
 
 revoke execute on function "get_matches"() from public, anon;
+revoke execute on function "can_view_profile"(uuid) from public, anon;
 revoke execute on function "get_profile"(uuid) from public, anon;
