@@ -238,6 +238,13 @@ otp_expiry = 3600
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
+# Members join by phone and add their email during onboarding, confirming it
+# with a code typed into the app rather than a link. The hosted project needs
+# the same template: Authentication > Email Templates > Change Email Address.
+[auth.email.template.email_change]
+subject = "Your Kindred confirmation code"
+content_path = "./supabase/templates/email_change.html"
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true
@@ -246,7 +253,7 @@ otp_expiry = 3600
 
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.
-enable_signup = false
+enable_signup = true
 # If enabled, users need to confirm their phone number before signing in.
 enable_confirmations = true
 # Template for sending OTP to users
@@ -258,6 +265,10 @@ max_frequency = "5s"
 # Local only: a fixed code for a fake number, so no SMS provider is needed.
 [auth.sms.test_otp]
 15555550100 = "123456"
+# Demo members from seed.sql (Sophie and Stefano), for trying both sides of a
+# connection on two devices.
+15550001001 = "123456"
+15550001004 = "123456"
 
 # Configure logged in session timeouts.
 # [auth.sessions]
@@ -277,10 +288,14 @@ max_frequency = "5s"
 # uri = "pg-functions://<database>/<schema>/<hook_name>"
 
 # Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
+# Locally, supabase/.env.local holds placeholder values: the test numbers above
+# never reach Twilio, but phone sign-in needs a provider enabled. The hosted
+# project's real credentials live in the dashboard; don't `supabase config push`
+# from a machine with the placeholders.
 [auth.sms.twilio]
-enabled = false
-account_sid = ""
-message_service_sid = ""
+enabled = true
+account_sid = "env(SUPABASE_AUTH_SMS_TWILIO_ACCOUNT_SID)"
+message_service_sid = "env(SUPABASE_AUTH_SMS_TWILIO_MESSAGE_SERVICE_SID)"
 # DO NOT commit your Twilio auth token to git. Use environment variable substitution instead:
 auth_token = "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
 
