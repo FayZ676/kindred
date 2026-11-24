@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { useMemo } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
@@ -6,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useMember } from '@/lib/member';
 import { useSignedUrls } from '@/lib/photos';
 import { useMatches } from '@/lib/profiles';
 
@@ -14,6 +16,7 @@ export default function MatchesScreen() {
   const { data, error, isPending, isRefetching, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useMatches();
 
+  const paused = useMember().profile?.is_active === false;
   const cards = useMemo(() => data?.pages.flat() ?? [], [data]);
   const urls = useSignedUrls(cards.flatMap((c) => (c.profilePhoto ? [c.profilePhoto] : [])));
 
@@ -53,9 +56,24 @@ export default function MatchesScreen() {
         }}
         onEndReachedThreshold={0.5}
         ListFooterComponent={isFetchingNextPage ? <ActivityIndicator style={styles.footer} /> : undefined}
-        ListEmptyComponent={<NoMatches />}
+        ListEmptyComponent={paused ? <Paused /> : <NoMatches />}
       />
     </ThemedView>
+  );
+}
+
+// Inactive members neither see matches nor appear in anyone's.
+function Paused() {
+  return (
+    <View style={styles.empty}>
+      <ThemedText type="smallBold">Your profile is paused</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
+        You won&apos;t see matches or appear in anyone else&apos;s while it&apos;s paused.
+      </ThemedText>
+      <Link href="/me" asChild>
+        <Button variant="plain" title="Change in settings" />
+      </Link>
+    </View>
   );
 }
 

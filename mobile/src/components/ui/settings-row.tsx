@@ -1,0 +1,96 @@
+import { Link, type Href } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+type SettingsRowProps = {
+  label: string;
+  value?: string;
+  // A row links somewhere, runs an action, or holds a control (e.g. a switch).
+  href?: Href;
+  onPress?: () => void;
+  accessory?: ReactNode;
+  destructive?: boolean;
+};
+
+export function SettingsRow({ label, value, href, onPress, accessory, destructive = false }: SettingsRowProps) {
+  const theme = useTheme();
+  const tappable = !!href || !!onPress;
+
+  const content = (
+    <Pressable
+      accessibilityRole={tappable ? 'button' : undefined}
+      onPress={onPress}
+      disabled={!tappable}
+      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
+      <ThemedText themeColor={destructive ? 'danger' : 'text'} style={styles.label}>
+        {label}
+      </ThemedText>
+      {value !== undefined && (
+        <ThemedText themeColor="textSecondary" numberOfLines={1} style={styles.value}>
+          {value}
+        </ThemedText>
+      )}
+      {accessory}
+      {href && (
+        <SymbolView
+          name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+          tintColor={theme.textSecondary}
+          size={14}
+        />
+      )}
+    </Pressable>
+  );
+
+  return href ? (
+    <Link href={href} asChild>
+      {content}
+    </Link>
+  ) : (
+    content
+  );
+}
+
+export function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.section}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.sectionTitle}>
+        {title}
+      </ThemedText>
+      <View style={[styles.group, { backgroundColor: theme.backgroundElement }]}>{children}</View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    minHeight: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+  },
+  label: {
+    flex: 1,
+  },
+  value: {
+    flexShrink: 1,
+  },
+  section: {
+    gap: Spacing.two,
+  },
+  sectionTitle: {
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    paddingHorizontal: Spacing.three,
+  },
+  group: {
+    borderRadius: Spacing.three,
+    overflow: 'hidden',
+  },
+});

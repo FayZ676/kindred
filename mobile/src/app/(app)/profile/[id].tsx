@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useSignedUrls } from '@/lib/photos';
 import { useConnectionWith, useProfile, useRequestConnection, type ProfileCard } from '@/lib/profiles';
+import { useSession } from '@/lib/session';
 
 const CONNECTION_LABELS = {
   pending: 'Request pending',
@@ -23,6 +24,7 @@ export default function ProfileScreen() {
   const profile = useProfile(id);
   const connection = useConnectionWith(id);
   const request = useRequestConnection();
+  const isMe = useSession().session?.user.id === id;
 
   const card = profile.data;
 
@@ -69,7 +71,7 @@ export default function ProfileScreen() {
   return (
     <ThemedView style={styles.container}>
       <ProfileBody card={card} />
-      {!connection.isPending && (
+      {!isMe && !connection.isPending && (
         <SafeAreaView edges={['bottom']} style={styles.footer}>
           {status === 'accepted' ? (
             <Button

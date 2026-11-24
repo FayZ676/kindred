@@ -9,8 +9,20 @@ import { supabase } from '@/lib/supabase';
 
 export type OwnProfile = Pick<
   Tables<'profiles'>,
-  'id' | 'name' | 'about' | 'profile_photo_path' | 'photo_paths'
+  | 'id'
+  | 'name'
+  | 'birthday'
+  | 'about'
+  | 'profile_photo_path'
+  | 'photo_paths'
+  | 'is_active'
+  | 'seeking_min_age'
+  | 'seeking_max_age'
+  | 'seeking_max_distance_km'
 >;
+
+const OWN_PROFILE_COLUMNS =
+  'id, name, birthday, about, profile_photo_path, photo_paths, is_active, seeking_min_age, seeking_max_age, seeking_max_distance_km';
 
 type MemberState = {
   profile: OwnProfile | null;
@@ -35,7 +47,7 @@ async function loadMember(userId: string): Promise<Loaded> {
   const [profile, answers] = await Promise.all([
     supabase
       .from('profiles')
-      .select('id, name, about, profile_photo_path, photo_paths')
+      .select(OWN_PROFILE_COLUMNS)
       .eq('id', userId)
       .maybeSingle(),
     supabase
