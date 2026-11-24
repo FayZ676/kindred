@@ -40,7 +40,8 @@ create table "profiles" (
     -- Age window, inclusive. No default: onboarding asks for it.
     "seeking_min_age" int not null check ("seeking_min_age" >= 18),
     "seeking_max_age" int not null,
-    "seeking_max_distance_km" int not null default 100 check ("seeking_max_distance_km" > 0),
+    -- Null means anywhere: long-distance relationships are common in the community.
+    "seeking_max_distance_km" int check ("seeking_max_distance_km" > 0),
     check ("seeking_min_age" <= "seeking_max_age")
 );
 

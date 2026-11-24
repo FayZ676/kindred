@@ -12,7 +12,7 @@ create type "profile_card" as (
 );
 
 -- The members `viewer` can be matched with, nearest first: active, of the
--- other gender, within the viewer's age and distance preferences, not
+-- other gender, within the viewer's age window and distance (if any), not
 -- blocked either way, and with no connection between them yet.
 -- Both must have a profile photo and have confirmed their email and phone.
 -- Every connection starts
@@ -32,7 +32,10 @@ as $$
      and t.is_active
      and t.gender <> v.gender
      and extract(year from age(t.birthday)) between v.seeking_min_age and v.seeking_max_age
-     and extensions.st_dwithin(v.location, t.location, v.seeking_max_distance_km * 1000)
+     and (
+         v.seeking_max_distance_km is null
+         or extensions.st_dwithin(v.location, t.location, v.seeking_max_distance_km * 1000)
+     )
     join auth.users vu on vu.id = v.id
     join auth.users tu on tu.id = t.id
     where v.id = viewer

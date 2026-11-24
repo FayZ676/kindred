@@ -32,6 +32,10 @@ create policy "Members read their own connections" on "connections"
     for select to authenticated
     using ((select auth.uid()) in ("requester_id", "recipient_id"));
 
+-- Deliver new and answered requests to the app in real time (still filtered
+-- by the read policy).
+alter publication "supabase_realtime" add table "connections";
+
 -- A block hides two members from each other and stops messages between them,
 -- in both directions. Only the blocker can see or lift it.
 create table "blocks" (
