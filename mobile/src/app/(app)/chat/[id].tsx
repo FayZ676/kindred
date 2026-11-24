@@ -1,0 +1,428 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
+import { SymbolView } from 'expo-symbols';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ActionSheet, type SheetAction } from '@/components/action-sheet';
+import { ProfilePhoto } from '@/components/profile-photo';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import {
+  markRead,
+  useBlock,
+  useConnection,
+  useConversationStarters,
+  useMessages,
+  useSendMessage,
+  type Connection,
+  type Message,
+} from '@/lib/connections';
+import { useSignedUrls } from '@/lib/photos';
+import { setOpenConversation } from '@/lib/push';
+import { useSession } from '@/lib/session';
+
+const STARTERS_SHOWN = 5;
+
+export default function ChatScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { data: connection, isPending } = useConnection(id);
+
+  if (isPending) {
+    return (
+      <ThemedView style={styles.centered}>
+        <ActivityIndicator />
+      </ThemedView>
+    );
+  }
+  // Gone from the inbox: declined, blocked, or never theirs.
+  if (!connection || connection.status === 'pending') {
+    return (
+      <ThemedView style={styles.centered}>
+        <ThemedText type="smallBold">This conversation isn&apos;t available</ThemedText>
+      </ThemedView>
+    );
+  }
+  return <Conversation connection={connection} />;
+}
+
+function Conversation({ connection }: { connection: Connection }) {
+  const theme = useTheme();
+  const headerHeight = useHeaderHeight();
+  const queryClient = useQueryClient();
+  const userId = useSession().session?.user.id;
+  const { data: messages = [] } = useMessages(connection.connection_id);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const block = useBlock();
+  const name = connection.member_name;
+  const open = connection.status === 'accepted';
+  const urls = useSignedUrls(connection.member_photo ? [connection.member_photo] : []);
+
+  // Read up to now on opening, and again whenever their message arrives.
+  const lastFromThem = messages.findLast((m) => m.sender_id !== userId)?.id;
+  useEffect(() => {
+    markRead(queryClient, connection.connection_id);
+  }, [queryClient, connection.connection_id, lastFromThem]);
+
+  // While this conversation is on screen, its notifications stay quiet.
+  useFocusEffect(
+    useCallback(() => {
+      setOpenConversation(connection.connection_id);
+      return () => setOpenConversation(null);
+    }, [connection.connection_id]),
+  );
+
+  const newestFirst = useMemo(() => [...messages].reverse(), [messages]);
+
+  function viewProfile() {
+    router.push({ pathname: '/profile/[id]', params: { id: connection.member_id } });
+  }
+
+  function report(message?: Message) {
+    router.push({
+      pathname: '/report/[id]',
+      params: { id: connection.member_id, name, ...(message ? { messageId: message.id } : {}) },
+    });
+  }
+
+  function confirmBlock() {
+    Alert.alert(`Block ${name}?`, `You won't see each other or be able to message again. ${name} isn't told.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Block',
+        style: 'destructive',
+        onPress: () =>
+          block.mutate(connection.member_id, {
+            onSuccess: () => router.dismissTo('/messages'),
+            onError: (e) => Alert.alert("Couldn't block", e.message),
+          }),
+      },
+    ]);
+  }
+
+  const actions: SheetAction[] = [
+    { label: `View ${name}'s profile`, onPress: viewProfile },
+    ...(open
+      ? [
+          {
+            label: 'Part ways',
+            onPress: () =>
+              router.push({ pathname: '/part-ways/[id]', params: { id: connection.connection_id, name } }),
+          },
+        ]
+      : []),
+    { label: `Report ${name}`, onPress: () => report(), destructive: true },
+    { label: `Block ${name}`, onPress: confirmBlock, destructive: true },
+  ];
+
+  return (
+    <ThemedView style={styles.container}>
+      <Stack.Screen
+        options={{
+          headerTitle: () => (
+            <Pressable onPress={viewProfile} accessibilityLabel={`View ${name}'s profile`}>
+              <ProfilePhoto
+                path={connection.member_photo}
+                url={connection.member_photo ? urls[connection.member_photo] : undefined}
+                style={styles.headerPhoto}
+                accessibilityLabel={`Photo of ${name}`}
+              />
+            </Pressable>
+          ),
+          headerRight: () => (
+            <Pressable onPress={() => setMenuOpen(true)} accessibilityLabel="More options" hitSlop={12}>
+              <SymbolView
+                name={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
+                tintColor={theme.text}
+                size={24}
+              />
+            </Pressable>
+          ),
+        }}
+      />
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={headerHeight}>
+        <FlatList
+          inverted
+          data={newestFirst}
+          keyExtractor={(m) => m.id}
+          contentContainerStyle={styles.messages}
+          keyboardDismissMode="interactive"
+          renderItem={({ item }) => (
+            <MessageText
+              message={item}
+              mine={item.sender_id === userId}
+              onLongPress={() =>
+                Alert.alert('Report this message?', `Reporting also blocks ${name}.`, [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Report', style: 'destructive', onPress: () => report(item) },
+                ])
+              }
+            />
+          )}
+          ListEmptyComponent={
+            open ? (
+              <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
+                You&apos;re connected with {name}. Say hello, or tap the light bulb for a question to start with.
+              </ThemedText>
+            ) : undefined
+          }
+        />
+        <SafeAreaView edges={['bottom']}>
+          {open ? (
+            <Composer connectionId={connection.connection_id} />
+          ) : (
+            <PartingNote connection={connection} />
+          )}
+        </SafeAreaView>
+      </KeyboardAvoidingView>
+      <ActionSheet visible={menuOpen} actions={actions} onClose={() => setMenuOpen(false)} />
+    </ThemedView>
+  );
+}
+
+// Plain text, as in the mockups: theirs on the left, the member's own on the right.
+function MessageText({ message, mine, onLongPress }: { message: Message; mine: boolean; onLongPress: () => void }) {
+  return (
+    <Pressable
+      onLongPress={mine ? undefined : onLongPress}
+      accessibilityHint={mine ? undefined : 'Long press to report'}
+      style={[styles.message, mine ? styles.mine : styles.theirs]}>
+      <ThemedText selectable style={[styles.messageText, mine && styles.mineText]}>
+        {message.body}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+function Composer({ connectionId }: { connectionId: string }) {
+  const theme = useTheme();
+  const send = useSendMessage(connectionId);
+  const { data: allStarters } = useConversationStarters();
+  const [text, setText] = useState('');
+  const [starters, setStarters] = useState<{ id: string; prompt: string }[] | null>(null);
+  const startersOpen = starters !== null;
+
+  function toggleStarters() {
+    // A fresh handful each time the panel opens.
+    setStarters(startersOpen ? null : shuffle(allStarters ?? []).slice(0, STARTERS_SHOWN));
+  }
+
+  const body = text.trim();
+
+  function submit() {
+    if (!body || send.isPending) return;
+    send.mutate(body, {
+      onSuccess: () => setText(''),
+      onError: (e) => Alert.alert("Couldn't send", e.message),
+    });
+  }
+
+  const border = { borderColor: theme.backgroundSelected };
+
+  return (
+    <View style={styles.composer}>
+      {starters && starters.length > 0 && (
+        <View style={[styles.starters, border]}>
+          {starters.map((s) => (
+            <Pressable
+              key={s.id}
+              accessibilityRole="button"
+              onPress={() => {
+                setText(s.prompt);
+                setStarters(null);
+              }}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+              <ThemedText style={styles.starter}>{s.prompt}</ThemedText>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      <View style={styles.inputRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={startersOpen ? 'Hide conversation starters' : 'Show conversation starters'}
+          onPress={toggleStarters}
+          style={[styles.bulb, border]}>
+          <SymbolView
+            name={{ ios: startersOpen ? 'lightbulb.fill' : 'lightbulb', android: 'lightbulb', web: 'lightbulb' }}
+            tintColor={theme.text}
+            size={22}
+          />
+        </Pressable>
+        <View style={[styles.inputBox, border]}>
+          <TextInput
+            accessibilityLabel="Message"
+            placeholder="Send a message"
+            placeholderTextColor={theme.textSecondary}
+            value={text}
+            onChangeText={setText}
+            multiline
+            maxLength={4000}
+            style={[styles.input, { color: theme.text }]}
+          />
+          <Pressable
+            accessibilityRole="button"
+            onPress={submit}
+            disabled={!body || send.isPending}
+            hitSlop={8}>
+            <ThemedText type="smallBold" themeColor={body ? 'text' : 'textSecondary'}>
+              {send.isPending ? 'Sending…' : 'Send'}
+            </ThemedText>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function shuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function PartingNote({ connection }: { connection: Connection }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.parting, { borderColor: theme.backgroundSelected }]}>
+      <ThemedText type="smallBold">
+        {connection.parted_by_me ? 'You parted ways' : `${connection.member_name} parted ways`}
+      </ThemedText>
+      {connection.parting_note && <ThemedText style={styles.partingNote}>{connection.parting_note}</ThemedText>}
+      <ThemedText type="small" themeColor="textSecondary">
+        This conversation has ended. You can still read it.
+      </ThemedText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.four,
+  },
+  headerPhoto: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+  },
+  messages: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
+    gap: Spacing.three,
+  },
+  hint: {
+    textAlign: 'center',
+    // The list is inverted, so flip the hint back upright.
+    transform: [{ scaleY: -1 }],
+  },
+  message: {
+    maxWidth: '85%',
+  },
+  theirs: {
+    alignSelf: 'flex-start',
+  },
+  mine: {
+    alignSelf: 'flex-end',
+  },
+  messageText: {
+    fontFamily: Fonts.serif,
+    fontWeight: 600,
+    fontSize: 17,
+    lineHeight: 24,
+  },
+  mineText: {
+    textAlign: 'right',
+  },
+  composer: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    paddingHorizontal: Spacing.three,
+    paddingBottom: Spacing.two,
+    gap: Spacing.two,
+  },
+  starters: {
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+    padding: Spacing.three,
+    gap: Spacing.three,
+  },
+  starter: {
+    fontFamily: Fonts.serif,
+    fontWeight: 600,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.two,
+  },
+  bulb: {
+    width: 48,
+    height: 48,
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inputBox: {
+    flex: 1,
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.three,
+    gap: Spacing.two,
+  },
+  input: {
+    flex: 1,
+    maxHeight: 120,
+    paddingVertical: Spacing.two,
+    fontFamily: Fonts.serif,
+    fontSize: 16,
+  },
+  parting: {
+    margin: Spacing.three,
+    borderWidth: 1,
+    borderRadius: Spacing.three,
+    padding: Spacing.three,
+    gap: Spacing.two,
+  },
+  partingNote: {
+    fontFamily: Fonts.serif,
+    fontStyle: 'italic',
+    fontSize: 17,
+    lineHeight: 24,
+  },
+});

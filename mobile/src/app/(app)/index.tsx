@@ -1,0 +1,107 @@
+import { useMemo } from 'react';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+
+import { MatchCard } from '@/components/match-card';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/ui/button';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useSignedUrls } from '@/lib/photos';
+import { useMatches } from '@/lib/profiles';
+
+// The member's matches, nearest first. Tapping one opens their profile.
+export default function MatchesScreen() {
+  const { data, error, isPending, isRefetching, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useMatches();
+
+  const cards = useMemo(() => data?.pages.flat() ?? [], [data]);
+  const urls = useSignedUrls(cards.flatMap((c) => (c.profilePhoto ? [c.profilePhoto] : [])));
+
+  if (isPending) {
+    return (
+      <ThemedView style={styles.centered}>
+        <ActivityIndicator />
+      </ThemedView>
+    );
+  }
+
+  if (error && cards.length === 0) {
+    return (
+      <ThemedView style={styles.centered}>
+        <ThemedText type="smallBold">Couldn&apos;t load your matches</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
+          {error.message}
+        </ThemedText>
+        <Button variant="plain" title="Try again" onPress={() => refetch()} />
+      </ThemedView>
+    );
+  }
+
+  return (
+    <ThemedView style={styles.container}>
+      <FlatList
+        data={cards}
+        keyExtractor={(card) => card.id}
+        renderItem={({ item }) => (
+          <MatchCard card={item} photoUrl={item.profilePhoto ? urls[item.profilePhoto] : undefined} />
+        )}
+        contentContainerStyle={[styles.list, cards.length === 0 && styles.emptyList]}
+        contentInsetAdjustmentBehavior="automatic"
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
+        onEndReached={() => {
+          if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+        }}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={isFetchingNextPage ? <ActivityIndicator style={styles.footer} /> : undefined}
+        ListEmptyComponent={<NoMatches />}
+      />
+    </ThemedView>
+  );
+}
+
+function NoMatches() {
+  return (
+    <View style={styles.empty}>
+      <ThemedText type="smallBold">No matches yet</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
+        Kindred is still small. New members join all the time, and you&apos;ll see them here when they
+        fit what you&apos;re looking for. Widening your age range or distance can help.
+      </ThemedText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  list: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    padding: Spacing.three,
+    gap: Spacing.three,
+  },
+  emptyList: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+    padding: Spacing.four,
+  },
+  centeredText: {
+    textAlign: 'center',
+  },
+  empty: {
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.four,
+  },
+  footer: {
+    marginVertical: Spacing.three,
+  },
+});

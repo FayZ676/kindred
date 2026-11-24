@@ -1,0 +1,103 @@
+import { Link, Stack, type Href } from 'expo-router';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { Fonts, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { useInboxBadges, useLiveUpdates } from '@/lib/connections';
+import { useBadgeCount, useNotificationTaps, usePushRegistration } from '@/lib/push';
+import { useSession } from '@/lib/session';
+
+export default function AppLayout() {
+  const theme = useTheme();
+  const userId = useSession().session?.user.id;
+  const { unread } = useInboxBadges();
+  useLiveUpdates();
+  usePushRegistration(userId);
+  useNotificationTaps();
+  useBadgeCount(unread);
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShadowVisible: false,
+        headerStyle: { backgroundColor: theme.background },
+        headerTintColor: theme.text,
+        headerBackButtonDisplayMode: 'minimal',
+        headerTitle: '',
+      }}>
+      <Stack.Screen
+        name="index"
+        options={{
+          headerTitle: () => <ThemedText style={styles.wordmark}>Kindred</ThemedText>,
+          headerLeft: () => (
+            <HeaderIcon href="/me" label="Your profile and settings" icon={{ ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' }} />
+          ),
+          headerRight: () => <InboxIcons />,
+        }}
+      />
+      <Stack.Screen name="requests" options={{ headerTitle: 'Requests' }} />
+      <Stack.Screen name="messages" options={{ headerTitle: 'Messages' }} />
+      <Stack.Screen name="me" options={{ headerTitle: 'You' }} />
+    </Stack>
+  );
+}
+
+function InboxIcons() {
+  const { requests, unread } = useInboxBadges();
+  return (
+    <View style={styles.icons}>
+      <HeaderIcon
+        href="/requests"
+        label={requests ? `Requests, ${requests} waiting` : 'Requests'}
+        icon={{ ios: 'person.2', android: 'group', web: 'group' }}
+        dot={requests > 0}
+      />
+      <HeaderIcon
+        href="/messages"
+        label={unread ? `Messages, ${unread} unread` : 'Messages'}
+        icon={{ ios: 'bubble.left', android: 'chat_bubble', web: 'chat_bubble' }}
+        dot={unread > 0}
+      />
+    </View>
+  );
+}
+
+type HeaderIconProps = { href: Href; label: string; icon: SymbolViewProps['name']; dot?: boolean };
+
+// A header icon link, with a dot when something is waiting (as in the mockups).
+function HeaderIcon({ href, label, icon, dot = false }: HeaderIconProps) {
+  const theme = useTheme();
+  return (
+    <Link href={href} asChild>
+      <Pressable accessibilityLabel={label} hitSlop={8}>
+        <SymbolView name={icon} tintColor={theme.text} size={26} />
+        {dot && <View style={[styles.dot, { borderColor: theme.background }]} />}
+      </Pressable>
+    </Link>
+  );
+}
+
+const styles = StyleSheet.create({
+  wordmark: {
+    fontFamily: Fonts.serif,
+    fontWeight: 700,
+    fontSize: 24,
+    lineHeight: 30,
+  },
+  icons: {
+    flexDirection: 'row',
+    gap: Spacing.three,
+  },
+  dot: {
+    position: 'absolute',
+    top: -2,
+    right: -4,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    backgroundColor: '#22C55E',
+  },
+});

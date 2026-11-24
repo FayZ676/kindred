@@ -1,0 +1,219 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { Fragment } from 'react';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { formatDistance, NameAndAge } from '@/components/match-card';
+import { ProfilePhoto } from '@/components/profile-photo';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/ui/button';
+import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useSignedUrls } from '@/lib/photos';
+import { useConnectionWith, useProfile, useRequestConnection, type ProfileCard } from '@/lib/profiles';
+
+const CONNECTION_LABELS = {
+  pending: 'Request pending',
+  declined: 'Not connected',
+  parted: 'You parted ways',
+} as const;
+
+export default function ProfileScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const profile = useProfile(id);
+  const connection = useConnectionWith(id);
+  const request = useRequestConnection();
+
+  const card = profile.data;
+
+  function askToConnect(card: ProfileCard) {
+    Alert.alert(`Ask ${card.name} to connect?`, `${card.name} will be notified and can accept or decline.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Ask to connect',
+        onPress: () =>
+          request.mutate(card.id, {
+            onSuccess: () => {
+              Alert.alert('Request sent', `We'll let you know when ${card.name} responds.`);
+              router.back();
+            },
+            onError: (error) => Alert.alert("Couldn't send your request", error.message),
+          }),
+      },
+    ]);
+  }
+
+  if (profile.isPending) {
+    return (
+      <ThemedView style={styles.centered}>
+        <ActivityIndicator />
+      </ThemedView>
+    );
+  }
+
+  if (profile.error || !card) {
+    return (
+      <ThemedView style={styles.centered}>
+        <ThemedText type="smallBold">This profile isn&apos;t available</ThemedText>
+        {profile.error && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {profile.error.message}
+          </ThemedText>
+        )}
+      </ThemedView>
+    );
+  }
+
+  const status = connection.data?.status;
+
+  return (
+    <ThemedView style={styles.container}>
+      <ProfileBody card={card} />
+      {!connection.isPending && (
+        <SafeAreaView edges={['bottom']} style={styles.footer}>
+          {status === 'accepted' ? (
+            <Button
+              title="Message"
+              onPress={() =>
+                router.push({ pathname: '/chat/[id]', params: { id: connection.data!.id } })
+              }
+            />
+          ) : status ? (
+            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.status}>
+              {CONNECTION_LABELS[status]}
+            </ThemedText>
+          ) : (
+            <Button title="Ask to connect" onPress={() => askToConnect(card)} loading={request.isPending} />
+          )}
+          <Button
+            variant="plain"
+            title={`Report ${card.name}`}
+            onPress={() => router.push({ pathname: '/report/[id]', params: { id: card.id, name: card.name } })}
+          />
+        </SafeAreaView>
+      )}
+    </ThemedView>
+  );
+}
+
+// The full profile: name and age, profile photo and About, then each answer.
+// Extra photos are spaced out between the answers.
+function ProfileBody({ card }: { card: ProfileCard }) {
+  const paths = [card.profilePhoto, ...card.photos].filter((p): p is string => p !== null);
+  const urls = useSignedUrls(paths);
+
+  // Spread the extra photos evenly: photo k follows answer floor((k+1)·n/(m+1)),
+  // and index -1 means straight after About.
+  const n = card.answers.length;
+  const m = card.photos.length;
+  const photosAfter = new Map<number, string[]>();
+  card.photos.forEach((photo, k) => {
+    const after = Math.floor(((k + 1) * n) / (m + 1)) - 1;
+    photosAfter.set(after, [...(photosAfter.get(after) ?? []), photo]);
+  });
+
+  const photos = (after: number) =>
+    photosAfter.get(after)?.map((photo) => (
+      <ProfilePhoto
+        key={photo}
+        path={photo}
+        url={urls[photo]}
+        style={styles.photo}
+        accessibilityLabel={`Another photo of ${card.name}`}
+      />
+    ));
+
+  return (
+    <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic">
+      <View style={styles.identity}>
+        <NameAndAge name={card.name} age={card.age} size={36} />
+        {card.distanceKm !== null && (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.distance}>
+            {formatDistance(card.distanceKm)}
+          </ThemedText>
+        )}
+      </View>
+
+      <ProfilePhoto
+        path={card.profilePhoto}
+        url={card.profilePhoto ? urls[card.profilePhoto] : undefined}
+        style={styles.photo}
+        accessibilityLabel={`Photo of ${card.name}`}
+      />
+
+      {card.about.length > 0 && (
+        <View style={styles.section}>
+          <ThemedText style={styles.heading}>About me</ThemedText>
+          <ThemedText style={styles.answer}>{card.about}</ThemedText>
+        </View>
+      )}
+      {photos(-1)}
+
+      {card.answers.map((answer, i) => (
+        <Fragment key={answer.question_id}>
+          <View style={styles.section}>
+            <ThemedText style={styles.heading}>{answer.prompt}</ThemedText>
+            <ThemedText style={styles.answer}>{answer.answer}</ThemedText>
+          </View>
+          {photos(i)}
+        </Fragment>
+      ))}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+    padding: Spacing.four,
+  },
+  body: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    paddingHorizontal: Spacing.four,
+    paddingBottom: Spacing.five,
+    gap: Spacing.four,
+  },
+  identity: {
+    gap: Spacing.one,
+  },
+  distance: {
+    fontFamily: Fonts.serif,
+    fontStyle: 'italic',
+  },
+  photo: {
+    width: '100%',
+    aspectRatio: 4 / 5,
+    borderRadius: Spacing.three,
+  },
+  section: {
+    gap: Spacing.two,
+  },
+  heading: {
+    fontFamily: Fonts.serif,
+    fontWeight: 700,
+    fontSize: 24,
+    lineHeight: 30,
+  },
+  answer: {
+    fontFamily: Fonts.serif,
+    fontStyle: 'italic',
+    fontSize: 18,
+    lineHeight: 27,
+  },
+  footer: {
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
+  },
+  status: {
+    textAlign: 'center',
+    paddingVertical: Spacing.three,
+  },
+});
