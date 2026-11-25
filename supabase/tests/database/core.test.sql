@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(67);
+select plan(75);
 
 -- Start from no members, whatever seed.sql put in the local database.
 delete from auth.users;
@@ -52,11 +52,12 @@ insert into profiles (id, name, birthday, gender, location, is_active, seeking_m
     ('00000000-0000-0000-0000-000000000013', 'Ivy',  current_date - interval '29 years', 'female', 'SRID=4326;POINT(-97.7431 30.2672)', true,  25, 35, 50); -- no profile photo
 
 update profiles set profile_photo_path = id::text || '/profile.jpg' where name <> 'Ivy';
--- Stored files for Adam, Beth (Adam's match) and Cara (not Adam's match).
+-- Stored files for Adam, Beth and Fay (Adam's matches) and Cara (not Adam's match).
 insert into storage.objects (bucket_id, name, owner_id) values
     ('profile-photos', '00000000-0000-0000-0000-00000000000a/profile.jpg', '00000000-0000-0000-0000-00000000000a'),
     ('profile-photos', '00000000-0000-0000-0000-00000000000b/profile.jpg', '00000000-0000-0000-0000-00000000000b'),
-    ('profile-photos', '00000000-0000-0000-0000-00000000000c/profile.jpg', '00000000-0000-0000-0000-00000000000c');
+    ('profile-photos', '00000000-0000-0000-0000-00000000000c/profile.jpg', '00000000-0000-0000-0000-00000000000c'),
+    ('profile-photos', '00000000-0000-0000-0000-00000000000f/profile.jpg', '00000000-0000-0000-0000-00000000000f');
 
 insert into push_tokens (token, member_id, platform) values
     ('ExponentPushToken[adam]', '00000000-0000-0000-0000-00000000000a', 'ios'),
@@ -105,7 +106,8 @@ select is(
 select ok(get_profile('00000000-0000-0000-0000-00000000000c') is null, 'a non-match''s card is hidden');
 select results_eq(
     $$ select name from storage.objects where bucket_id = 'profile-photos' order by name $$,
-    $$ values ('00000000-0000-0000-0000-00000000000a/profile.jpg'), ('00000000-0000-0000-0000-00000000000b/profile.jpg') $$,
+    $$ values ('00000000-0000-0000-0000-00000000000a/profile.jpg'), ('00000000-0000-0000-0000-00000000000b/profile.jpg'),
+              ('00000000-0000-0000-0000-00000000000f/profile.jpg') $$,
     'members see their own photos and their matches'' photos, no one else''s');
 select throws_ok(
     $$ insert into storage.objects (bucket_id, name, owner_id)
@@ -235,6 +237,32 @@ select ok(get_profile('00000000-0000-0000-0000-00000000000f') is null, 'a block 
 select ok(
     not exists (select 1 from get_connections() where member_id = '00000000-0000-0000-0000-00000000000f'),
     'a block hides the conversation from the inbox');
+select is_empty($$ select * from get_blocked_members() $$, 'the blocked side doesn''t see the block');
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+select results_eq(
+    $$ select member_name, blocked_by_me from get_connections() where member_id = '00000000-0000-0000-0000-00000000000a' $$,
+    $$ values ('Adam', true) $$,
+    'the blocker keeps the conversation, marked as blocked by them');
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+select results_eq(
+    $$ select name, age, profile_photo from get_blocked_members() $$,
+    $$ values ('Adam', 30, '00000000-0000-0000-0000-00000000000a/profile.jpg') $$,
+    'the blocker sees who they blocked: name, age and photo');
+select ok(
+    exists (select 1 from storage.objects where name = '00000000-0000-0000-0000-00000000000a/profile.jpg'),
+    'the blocker can load the blocked member''s photo');
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select ok(
+    not exists (select 1 from storage.objects where owner_id = '00000000-0000-0000-0000-00000000000f'),
+    'the blocked member still can''t see the blocker''s photos');
+select pg_temp.login('00000000-0000-0000-0000-00000000000f');
+select lives_ok(
+    $$ delete from blocks where blocked_id = '00000000-0000-0000-0000-00000000000a' $$,
+    'members can unblock');
+select ok(get_profile('00000000-0000-0000-0000-00000000000a') is not null, 'unblocking shows the profile again');
+insert into blocks (blocker_id, blocked_id) values ('00000000-0000-0000-0000-00000000000f', '00000000-0000-0000-0000-00000000000a');
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
 -- Checked as a privilege rather than by calling it: on the local image
 -- (supabase/postgres 17.6.1.106) a denied function call segfaults the server.
 select ok(
@@ -246,6 +274,9 @@ select pg_temp.login('00000000-0000-0000-0000-00000000000f');
 select lives_ok(
     $$ select report_member('00000000-0000-0000-0000-00000000000a', 'harassment') $$,
     'members can report someone they have already blocked');
+select ok(
+    not exists (select 1 from get_connections() where member_id = '00000000-0000-0000-0000-00000000000a'),
+    'reporting someone takes the conversation out of the reporter''s inbox too');
 select pg_temp.login('00000000-0000-0000-0000-00000000000a');
 select throws_ok(
     $$ select report_member('00000000-0000-0000-0000-00000000000c', 'scam') $$,

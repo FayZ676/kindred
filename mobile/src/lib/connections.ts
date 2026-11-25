@@ -121,6 +121,7 @@ export function useLiveUpdates() {
 function useInvalidateConnections() {
   const queryClient = useQueryClient();
   return () => {
+    queryClient.invalidateQueries({ queryKey: ['blocked-members'] });
     queryClient.invalidateQueries({ queryKey: connectionsKey });
     queryClient.invalidateQueries({ queryKey: matchesKey });
     queryClient.invalidateQueries({ queryKey: ['connection-with'] });
@@ -160,6 +161,37 @@ export function useBlock() {
       if (error) throw error;
     },
     onSuccess,
+  });
+}
+
+export const blockedKey = ['blocked-members'] as const;
+
+export function useBlockedMembers() {
+  return useQuery({
+    queryKey: blockedKey,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_blocked_members');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+// Lifting a block lets the two see each other again, and reopens any
+// conversation they had.
+export function useUnblock() {
+  const invalidate = useInvalidateConnections();
+  const { session } = useSession();
+  return useMutation({
+    mutationFn: async (memberId: string) => {
+      const { error } = await supabase
+        .from('blocks')
+        .delete()
+        .eq('blocker_id', session!.user.id)
+        .eq('blocked_id', memberId);
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
   });
 }
 

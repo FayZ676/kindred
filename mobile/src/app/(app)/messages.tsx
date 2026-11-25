@@ -66,8 +66,9 @@ export default function MessagesScreen() {
 
 function ConversationRow({ conversation: c, photoUrl }: { conversation: Connection; photoUrl?: string }) {
   const theme = useTheme();
-  const preview =
-    c.status === 'parted'
+  const preview = c.blocked_by_me
+    ? `You blocked ${c.member_name}`
+    : c.status === 'parted'
       ? c.parted_by_me
         ? 'You parted ways'
         : `${c.member_name} parted ways`

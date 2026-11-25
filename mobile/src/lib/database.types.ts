@@ -489,9 +489,20 @@ export type Database = {
     Functions: {
       can_message: { Args: { connection_id: string }; Returns: boolean }
       can_view_profile: { Args: { profile_id: string }; Returns: boolean }
+      get_blocked_members: {
+        Args: never
+        Returns: {
+          age: number
+          blocked_at: string
+          member_id: string
+          name: string
+          profile_photo: string
+        }[]
+      }
       get_connections: {
         Args: never
         Returns: {
+          blocked_by_me: boolean
           connection_id: string
           is_incoming: boolean
           last_message: string

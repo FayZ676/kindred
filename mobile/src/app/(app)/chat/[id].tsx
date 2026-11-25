@@ -20,6 +20,7 @@ import { ActionSheet, type SheetAction } from '@/components/action-sheet';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/ui/button';
 import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -29,6 +30,7 @@ import {
   useConversationStarters,
   useMessages,
   useSendMessage,
+  useUnblock,
   type Connection,
   type Message,
 } from '@/lib/connections';
@@ -68,8 +70,10 @@ function Conversation({ connection }: { connection: Connection }) {
   const { data: messages = [] } = useMessages(connection.connection_id);
   const [menuOpen, setMenuOpen] = useState(false);
   const block = useBlock();
+  const unblock = useUnblock();
   const name = connection.member_name;
-  const open = connection.status === 'accepted';
+  const blocked = connection.blocked_by_me;
+  const open = connection.status === 'accepted' && !blocked;
   const urls = useSignedUrls(connection.member_photo ? [connection.member_photo] : []);
 
   // Read up to now on opening, and again whenever their message arrives.
@@ -89,44 +93,77 @@ function Conversation({ connection }: { connection: Connection }) {
   const newestFirst = useMemo(() => [...messages].reverse(), [messages]);
 
   function viewProfile() {
-    router.push({ pathname: '/profile/[id]', params: { id: connection.member_id } });
+    router.push({
+      pathname: '/profile/[id]',
+      params: { id: connection.member_id },
+    });
   }
 
   function report(message?: Message) {
     router.push({
       pathname: '/report/[id]',
-      params: { id: connection.member_id, name, ...(message ? { messageId: message.id } : {}) },
+      params: {
+        id: connection.member_id,
+        name,
+        ...(message ? { messageId: message.id } : {}),
+      },
     });
   }
 
   function confirmBlock() {
-    Alert.alert(`Block ${name}?`, `You won't see each other or be able to message again. ${name} isn't told.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Block',
-        style: 'destructive',
-        onPress: () =>
-          block.mutate(connection.member_id, {
-            onSuccess: () => router.dismissTo('/messages'),
-            onError: (e) => Alert.alert("Couldn't block", e.message),
-          }),
-      },
-    ]);
+    Alert.alert(
+      `Block ${name}?`,
+      `${name} won't see you or be able to message you, and this conversation disappears for them. You'll keep it, and can unblock any time. ${name} isn't told.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Block',
+          style: 'destructive',
+          onPress: () =>
+            block.mutate(connection.member_id, {
+              onError: (e) => Alert.alert("Couldn't block", e.message),
+            }),
+        },
+      ],
+    );
   }
 
+  function confirmUnblock() {
+    Alert.alert(
+      `Unblock ${name}?`,
+      `You'll be able to see each other again, and this conversation reopens. ${name} isn't told.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Unblock',
+          onPress: () =>
+            unblock.mutate(connection.member_id, {
+              onError: (e) => Alert.alert("Couldn't unblock", e.message),
+            }),
+        },
+      ],
+    );
+  }
+
+  // While blocked, their profile is hidden and there's nothing to part from.
   const actions: SheetAction[] = [
-    { label: `View ${name}'s profile`, onPress: viewProfile },
+    ...(blocked ? [] : [{ label: `View ${name}'s profile`, onPress: viewProfile }]),
     ...(open
       ? [
           {
             label: 'Part ways',
             onPress: () =>
-              router.push({ pathname: '/part-ways/[id]', params: { id: connection.connection_id, name } }),
+              router.push({
+                pathname: '/part-ways/[id]',
+                params: { id: connection.connection_id, name },
+              }),
           },
         ]
       : []),
     { label: `Report ${name}`, onPress: () => report(), destructive: true },
-    { label: `Block ${name}`, onPress: confirmBlock, destructive: true },
+    blocked
+      ? { label: `Unblock ${name}`, onPress: confirmUnblock }
+      : { label: `Block ${name}`, onPress: confirmBlock, destructive: true },
   ];
 
   return (
@@ -134,7 +171,10 @@ function Conversation({ connection }: { connection: Connection }) {
       <Stack.Screen
         options={{
           headerTitle: () => (
-            <Pressable onPress={viewProfile} accessibilityLabel={`View ${name}'s profile`}>
+            <Pressable
+              onPress={viewProfile}
+              disabled={blocked}
+              accessibilityLabel={blocked ? `Photo of ${name}` : `View ${name}'s profile`}>
               <ProfilePhoto
                 path={connection.member_photo}
                 url={connection.member_photo ? urls[connection.member_photo] : undefined}
@@ -146,7 +186,11 @@ function Conversation({ connection }: { connection: Connection }) {
           headerRight: () => (
             <Pressable onPress={() => setMenuOpen(true)} accessibilityLabel="More options" hitSlop={12}>
               <SymbolView
-                name={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
+                name={{
+                  ios: 'ellipsis',
+                  android: 'more_horiz',
+                  web: 'more_horiz',
+                }}
                 tintColor={theme.text}
                 size={24}
               />
@@ -171,7 +215,11 @@ function Conversation({ connection }: { connection: Connection }) {
               onLongPress={() =>
                 Alert.alert('Report this message?', `Reporting also blocks ${name}.`, [
                   { text: 'Cancel', style: 'cancel' },
-                  { text: 'Report', style: 'destructive', onPress: () => report(item) },
+                  {
+                    text: 'Report',
+                    style: 'destructive',
+                    onPress: () => report(item),
+                  },
                 ])
               }
             />
@@ -179,13 +227,16 @@ function Conversation({ connection }: { connection: Connection }) {
           ListEmptyComponent={
             open ? (
               <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-                You&apos;re connected with {name}. Say hello, or tap the light bulb for a question to start with.
+                You&apos;re connected with {name}. Say hello, or tap the light bulb for a question to start
+                with.
               </ThemedText>
             ) : undefined
           }
         />
         <SafeAreaView edges={['bottom']}>
-          {open ? (
+          {blocked ? (
+            <BlockedBanner name={name} onUnblock={confirmUnblock} unblocking={unblock.isPending} />
+          ) : open ? (
             <Composer connectionId={connection.connection_id} />
           ) : (
             <PartingNote connection={connection} />
@@ -198,7 +249,15 @@ function Conversation({ connection }: { connection: Connection }) {
 }
 
 // Plain text, as in the mockups: theirs on the left, the member's own on the right.
-function MessageText({ message, mine, onLongPress }: { message: Message; mine: boolean; onLongPress: () => void }) {
+function MessageText({
+  message,
+  mine,
+  onLongPress,
+}: {
+  message: Message;
+  mine: boolean;
+  onLongPress: () => void;
+}) {
   return (
     <Pressable
       onLongPress={mine ? undefined : onLongPress}
@@ -261,7 +320,11 @@ function Composer({ connectionId }: { connectionId: string }) {
           onPress={toggleStarters}
           style={[styles.bulb, border]}>
           <SymbolView
-            name={{ ios: startersOpen ? 'lightbulb.fill' : 'lightbulb', android: 'lightbulb', web: 'lightbulb' }}
+            name={{
+              ios: startersOpen ? 'lightbulb.fill' : 'lightbulb',
+              android: 'lightbulb',
+              web: 'lightbulb',
+            }}
             tintColor={theme.text}
             size={22}
           />
@@ -301,6 +364,29 @@ function shuffle<T>(items: T[]): T[] {
   return result;
 }
 
+// In place of the message box, as Messenger does it: the member keeps the
+// conversation and can unblock from here.
+function BlockedBanner({
+  name,
+  onUnblock,
+  unblocking,
+}: {
+  name: string;
+  onUnblock: () => void;
+  unblocking: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.parting, { borderColor: theme.backgroundSelected }]}>
+      <ThemedText type="smallBold">You blocked {name}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        You can&apos;t message each other, and {name} can&apos;t see you or this conversation.
+      </ThemedText>
+      <Button variant="plain" title="Unblock" onPress={onUnblock} loading={unblocking} />
+    </View>
+  );
+}
+
 function PartingNote({ connection }: { connection: Connection }) {
   const theme = useTheme();
   return (
@@ -308,7 +394,9 @@ function PartingNote({ connection }: { connection: Connection }) {
       <ThemedText type="smallBold">
         {connection.parted_by_me ? 'You parted ways' : `${connection.member_name} parted ways`}
       </ThemedText>
-      {connection.parting_note && <ThemedText style={styles.partingNote}>{connection.parting_note}</ThemedText>}
+      {connection.parting_note && (
+        <ThemedText style={styles.partingNote}>{connection.parting_note}</ThemedText>
+      )}
       <ThemedText type="small" themeColor="textSecondary">
         This conversation has ended. You can still read it.
       </ThemedText>
