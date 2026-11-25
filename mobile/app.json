@@ -58,6 +58,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "3e8c7a77-6e62-4d27-84d1-31aa0b338597"
+      }
+    },
+    "owner": "fayz"
   }
 }
