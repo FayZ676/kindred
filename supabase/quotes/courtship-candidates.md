@@ -14,16 +14,13 @@ Collected on 29 November 2026 from the most lyrical sources: the marriage
 prayers, 'Abdu'l-Bahá's marriage tablets, and the Hidden Words. Copied from
 the pages linked; check each word for word before use.
 
-**Marriage prayers** ('Abdu'l-Bahá, *Bahá'í Prayers*, "Marriage";
-[page](https://www.bahai.org/library/authoritative-texts/prayers/bahai-prayers/3)).
-These are lines from prayers, so most end mid-sentence.
+**Left out:** four lines from the marriage prayers ("These two bright orbs
+are wedded in Thy love", "wed Thou in the heaven of Thy mercy these two
+birds…", "Make Thou this marriage to be as threading lights…", "that there
+may branch out from this great tree boughs…"). Kindred's members aren't
+married yet, so the opening quote avoids speaking of marriage outright.
 
-- [ ] **P1.** "O my Lord, O my Lord! These two bright orbs are wedded in Thy love,"
-- [ ] **P2.** "wed Thou in the heaven of Thy mercy these two birds of the nest of Thy love,"
-- [ ] **P3.** "Make Thou this marriage to be as threading lights of Thine abounding grace,"
-- [ ] **P4.** "that there may branch out from this great tree boughs that will grow green and flourishing"
-
-**Marriage tablets** ('Abdu'l-Bahá, *Selections from the Writings of
+**From the marriage tablets**, without naming marriage ('Abdu'l-Bahá, *Selections from the Writings of
 'Abdu'l-Bahá*; [page](https://www.bahai.org/library/authoritative-texts/abdul-baha/selections-writings-abdul-baha/5)).
 
 - [ ] **P5.** "Praise be to God, those two faithful birds have sought shelter in one nest." (§88)
