@@ -31,3 +31,5 @@ export function useDevStartRoute() {
 }
 
 export const devSkipPush = __DEV__ && process.env.EXPO_PUBLIC_DEV_SKIP_PUSH === '1';
+// EXPO_PUBLIC_DEV_SKIP_QUOTE=1 skips the opening quote, to get straight to a screen.
+export const devSkipQuote = __DEV__ && process.env.EXPO_PUBLIC_DEV_SKIP_QUOTE === '1';

@@ -65,7 +65,7 @@ export default function MeScreen() {
         <SettingsRow label="Location" href="/settings/location" />
       </SettingsSection>
 
-      <SettingsSection title="Matching">
+      <SettingsSection title="Who you see">
         <SettingsRow label="Looking for" value={seeking} href="/settings/preferences" />
         <SettingsRow label="Blocked members" href="/settings/blocked" />
         <SettingsRow
@@ -82,8 +82,8 @@ export default function MeScreen() {
       </SettingsSection>
       {!profile.is_active && (
         <ThemedText type="small" themeColor="textSecondary" style={styles.note}>
-          Your profile is paused: you don&apos;t appear in anyone&apos;s matches, and you won&apos;t see
-          new matches. Your conversations carry on as normal.
+          Your profile is paused: no one new will see you, and you won&apos;t see anyone new. Your
+          conversations carry on as normal.
         </ThemedText>
       )}
 

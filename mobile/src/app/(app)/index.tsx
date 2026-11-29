@@ -33,7 +33,7 @@ export default function MatchesScreen() {
   if (error && cards.length === 0) {
     return (
       <ThemedView style={styles.centered}>
-        <ThemedText type="smallBold">Couldn&apos;t load your matches</ThemedText>
+        <ThemedText type="smallBold">Couldn&apos;t load anyone to meet</ThemedText>
         <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
           {error.message}
         </ThemedText>
@@ -70,7 +70,7 @@ function Paused() {
     <View style={styles.empty}>
       <ThemedText type="smallBold">Your profile is paused</ThemedText>
       <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
-        You won&apos;t see matches or appear in anyone else&apos;s while it&apos;s paused.
+        While it&apos;s paused, you won&apos;t see anyone new and no one new will see you.
       </ThemedText>
       <Button variant="plain" title="Change in settings" onPress={() => router.push('/me')} />
     </View>
@@ -80,7 +80,7 @@ function Paused() {
 function NoMatches() {
   return (
     <View style={styles.empty}>
-      <ThemedText type="smallBold">No matches yet</ThemedText>
+      <ThemedText type="smallBold">No one new to meet yet</ThemedText>
       <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
         Kindred is still small. New members join all the time, and you&apos;ll see them here when they
         fit what you&apos;re looking for. Widening your age range or distance can help.

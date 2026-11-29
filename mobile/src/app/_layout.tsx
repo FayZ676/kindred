@@ -1,15 +1,16 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { useFonts } from 'expo-font';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { QuoteSplash } from '@/components/quote-splash';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { Colors, Spacing } from '@/constants/theme';
-import { useDevSignIn } from '@/lib/dev-shortcuts';
+import { devSkipQuote, useDevSignIn } from '@/lib/dev-shortcuts';
 import { MemberProvider, useMember } from '@/lib/member';
 import { queryClient } from '@/lib/query';
 import { currentStep } from '@/lib/onboarding';
@@ -56,6 +57,9 @@ function RootNavigator() {
   const { session, isLoading: sessionLoading } = useSession();
   const { profile, answerCount, isLoading: memberLoading, error, refresh } = useMember();
   const [fontsLoaded] = useFonts(FONTS);
+  // One quote per launch, before the app itself.
+  const [quoteShown, setQuoteShown] = useState(false);
+  const finishQuote = useCallback(() => setQuoteShown(true), []);
   useDevSignIn(!!session);
   const isLoading = sessionLoading || memberLoading || !fontsLoaded;
 
@@ -72,17 +76,20 @@ function RootNavigator() {
   const onboarded = signedIn && currentStep(session.user, profile, answerCount) === null;
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={onboarded}>
-        <Stack.Screen name="(app)" />
-      </Stack.Protected>
-      <Stack.Protected guard={signedIn && !onboarded}>
-        <Stack.Screen name="onboarding" />
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="(auth)" />
-      </Stack.Protected>
-    </Stack>
+    <>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={onboarded}>
+          <Stack.Screen name="(app)" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && !onboarded}>
+          <Stack.Screen name="onboarding" />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+      </Stack>
+      {onboarded && !quoteShown && !devSkipQuote && <QuoteSplash onDone={finishQuote} />}
+    </>
   );
 }
 
