@@ -1,13 +1,15 @@
-import { Image, type ImageStyle } from 'expo-image';
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View, type StyleProp } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NameAndAge } from '@/components/match-card';
+import { carouselTotalHeight, PhotoCarousel } from '@/components/photo-carousel';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { WrappedText } from '@/components/wrapped-text';
 import { Button } from '@/components/ui/button';
 import { MaxContentWidth, Spacing, Type } from '@/constants/theme';
 import { formatDistanceAway } from '@/lib/distance';
@@ -103,49 +105,70 @@ export default function ProfileScreen() {
   );
 }
 
-// The full profile, words first (as in the mockups): name and age, then the
-// profile photo at a modest size beside About, then each answer. Extra photos
-// sit at the end as thumbnails; any photo opens full screen when tapped.
+// The full profile, words first: the profile photo small beside the name and
+// age, then About with the other photos to swipe through beside it (the
+// text wrapping below them), then each answer. Any photo opens full screen.
 function ProfileBody({ card }: { card: ProfileCard }) {
   const paths = [card.profilePhoto, ...card.photos].filter((p): p is string => p !== null);
   const urls = useSignedUrls(paths);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [contentWidth, setContentWidth] = useState(0);
+  const asideWidth = Math.round(contentWidth * 0.42);
 
-  const photo = (path: string, style: StyleProp<ImageStyle>, label: string) => (
-    <Pressable
-      key={path}
-      onPress={() => setViewing(path)}
-      accessibilityRole="imagebutton"
-      accessibilityLabel={`${label}. Tap to view larger.`}>
-      <ProfilePhoto path={path} url={urls[path]} style={style} accessibilityLabel={label} />
-    </Pressable>
+  const heading = <ThemedText style={styles.heading}>About me</ThemedText>;
+  const carousel = (
+    <PhotoCarousel paths={card.photos} urls={urls} width={asideWidth} name={card.name} onOpen={setViewing} />
   );
 
   return (
     <>
       <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic">
-        <View style={styles.identity}>
-          <NameAndAge name={card.name} age={card.age} size={36} />
-          {card.distanceKm !== null && (
-            <ThemedText type="small" themeColor="textSecondary" style={styles.distance}>
-              {formatDistanceAway(card.distanceKm)}
-            </ThemedText>
+        <View style={styles.identity} onLayout={(e) => setContentWidth(e.nativeEvent.layout.width)}>
+          {card.profilePhoto && (
+            <Pressable
+              onPress={() => setViewing(card.profilePhoto)}
+              accessibilityRole="imagebutton"
+              accessibilityLabel={`Photo of ${card.name}. Tap to view larger.`}>
+              <ProfilePhoto
+                path={card.profilePhoto}
+                url={urls[card.profilePhoto]}
+                style={styles.avatar}
+                accessibilityLabel={`Photo of ${card.name}`}
+              />
+            </Pressable>
           )}
+          <View style={styles.identityText}>
+            <NameAndAge name={card.name} age={card.age} size={32} />
+            {card.distanceKm !== null && (
+              <ThemedText type="small" themeColor="textSecondary" style={styles.distance}>
+                {formatDistanceAway(card.distanceKm)}
+              </ThemedText>
+            )}
+          </View>
         </View>
 
-        <View style={styles.intro}>
-          {card.profilePhoto && (
-            <View style={styles.introPhoto}>
-              {photo(card.profilePhoto, styles.mainPhoto, `Photo of ${card.name}`)}
-            </View>
-          )}
-          {card.about.length > 0 && (
-            <View style={[styles.section, styles.introText]}>
-              <ThemedText style={styles.heading}>About me</ThemedText>
+        {card.photos.length > 0 && asideWidth > 0 ? (
+          card.about.length > 0 ? (
+            <WrappedText
+              key={card.about}
+              aside={carousel}
+              asideWidth={asideWidth}
+              asideHeight={carouselTotalHeight(asideWidth, card.photos.length)}
+              heading={heading}
+              text={card.about}
+              style={styles.answer}
+            />
+          ) : (
+            carousel
+          )
+        ) : (
+          card.about.length > 0 && (
+            <View style={styles.section}>
+              {heading}
               <ThemedText style={styles.answer}>{card.about}</ThemedText>
             </View>
-          )}
-        </View>
+          )
+        )}
 
         {card.answers.map((answer) => (
           <View key={answer.question_id} style={styles.section}>
@@ -153,12 +176,6 @@ function ProfileBody({ card }: { card: ProfileCard }) {
             <ThemedText style={styles.answer}>{answer.answer}</ThemedText>
           </View>
         ))}
-
-        {card.photos.length > 0 && (
-          <View style={styles.thumbnails}>
-            {card.photos.map((path) => photo(path, styles.thumbnail, `Another photo of ${card.name}`))}
-          </View>
-        )}
       </ScrollView>
 
       <Modal visible={viewing !== null} animationType="fade" onRequestClose={() => setViewing(null)}>
@@ -200,36 +217,21 @@ const styles = StyleSheet.create({
     gap: Spacing.four,
   },
   identity: {
-    gap: Spacing.one,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
   },
   distance: {
     fontFamily: Type.italic,
   },
-  // Beside About, the photo takes about two-fifths of the width.
-  intro: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.three,
+  avatar: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
   },
-  introPhoto: {
-    width: '42%',
-  },
-  introText: {
+  identityText: {
     flex: 1,
-  },
-  mainPhoto: {
-    width: '100%',
-    aspectRatio: 4 / 5,
-    borderRadius: Spacing.three,
-  },
-  thumbnails: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-  },
-  thumbnail: {
-    width: 96,
-    aspectRatio: 4 / 5,
-    borderRadius: Spacing.two,
+    gap: Spacing.one,
   },
   viewer: {
     flex: 1,

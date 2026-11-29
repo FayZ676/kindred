@@ -22,6 +22,10 @@ export function PhotosForm({ title, subtitle, submitLabel, onDone }: PhotosFormP
   const { profile, refresh } = useMember();
   const [busySlot, setBusySlot] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Two portrait slots per row, sized from the grid's width: a percentage
+  // width with aspectRatio isn't honoured reliably in a wrapping row on iOS.
+  const [gridWidth, setGridWidth] = useState(0);
+  const slotWidth = Math.floor((gridWidth - Spacing.three) / 2);
 
   const main = profile?.profile_photo_path ?? null;
   const extras = profile?.photo_paths ?? [];
@@ -97,10 +101,11 @@ export function PhotosForm({ title, subtitle, submitLabel, onDone }: PhotosFormP
       subtitle={subtitle}
       error={error}
       footer={<Button title={submitLabel} onPress={onDone} disabled={!main || busySlot !== null} />}>
-      <View style={styles.grid}>
+      <View style={styles.grid} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
         {slots.map((path, slot) => (
           <PhotoSlot
             key={slot}
+            width={slotWidth}
             label={slot === 0 ? 'Profile photo' : `Photo ${slot + 1}`}
             url={path ? urls[path] : undefined}
             filled={!!path}
@@ -115,6 +120,7 @@ export function PhotosForm({ title, subtitle, submitLabel, onDone }: PhotosFormP
 }
 
 type PhotoSlotProps = {
+  width: number;
   label: string;
   url: string | undefined;
   filled: boolean;
@@ -123,7 +129,7 @@ type PhotoSlotProps = {
   onPress: () => void;
 };
 
-function PhotoSlot({ label, url, filled, busy, disabled, onPress }: PhotoSlotProps) {
+function PhotoSlot({ width, label, url, filled, busy, disabled, onPress }: PhotoSlotProps) {
   const theme = useTheme();
   return (
     <Pressable
@@ -131,7 +137,7 @@ function PhotoSlot({ label, url, filled, busy, disabled, onPress }: PhotoSlotPro
       accessibilityLabel={filled ? `${label}, tap to change` : `Add ${label.toLowerCase()}`}
       onPress={onPress}
       disabled={disabled}
-      style={[styles.slot, { backgroundColor: theme.backgroundElement }]}>
+      style={[styles.slot, { width, height: width * (5 / 4), backgroundColor: theme.backgroundElement }]}>
       {url && <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" />}
       {busy ? (
         <ActivityIndicator color={theme.text} />
@@ -158,8 +164,6 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   slot: {
-    width: '47%',
-    aspectRatio: 4 / 5,
     borderRadius: Spacing.three,
     overflow: 'hidden',
     alignItems: 'center',
