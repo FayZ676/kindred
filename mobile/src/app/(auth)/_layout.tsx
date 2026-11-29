@@ -2,6 +2,10 @@ import { Stack } from 'expo-router';
 
 import { Type } from '@/constants/theme';
 
+// Signing out lands on the phone screen, never on a code screen left over
+// from signing in (which would have no number to verify and no way back).
+export const unstable_settings = { anchor: 'sign-in' };
+
 export default function AuthLayout() {
   return (
     <Stack

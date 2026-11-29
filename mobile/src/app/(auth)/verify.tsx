@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,7 +16,13 @@ const RESEND_AFTER_SECONDS = 30;
 // Step two: the code texted to the member. Verifying it signs them in, and
 // the root layout then switches to the app on its own.
 export default function VerifyScreen() {
-  const { phone } = useLocalSearchParams<{ phone: string }>();
+  const { phone } = useLocalSearchParams<{ phone?: string }>();
+  // Reached without a number (e.g. restored after signing out): start over.
+  if (!phone) return <Redirect href="/sign-in" />;
+  return <VerifyCode phone={phone} />;
+}
+
+function VerifyCode({ phone }: { phone: string }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
