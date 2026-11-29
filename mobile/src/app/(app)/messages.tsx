@@ -7,13 +7,15 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { MaxContentWidth, Spacing, Type } from '@/constants/theme';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useTheme } from '@/hooks/use-theme';
 import { formatWhen, useConnections, type Connection } from '@/lib/connections';
 import { useSignedUrls } from '@/lib/photos';
 
 // Conversations, open and ended, most recent first.
 export default function MessagesScreen() {
-  const { data, error, isPending, isRefetching, refetch } = useConnections();
+  const { data, error, isPending, refetch } = useConnections();
+  const pull = usePullToRefresh(refetch);
   const conversations = useMemo(
     () => data?.filter((c) => c.status === 'accepted' || c.status === 'parted') ?? [],
     [data],
@@ -50,7 +52,7 @@ export default function MessagesScreen() {
         )}
         contentContainerStyle={[styles.list, conversations.length === 0 && styles.emptyList]}
         contentInsetAdjustmentBehavior="automatic"
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
+        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         ListEmptyComponent={
           <View style={styles.empty}>
             <ThemedText type="smallBold">No conversations yet</ThemedText>

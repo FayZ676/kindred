@@ -208,10 +208,12 @@ function Conversation({ connection }: { connection: Connection }) {
           keyExtractor={(m) => m.id}
           contentContainerStyle={styles.messages}
           keyboardDismissMode="interactive"
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <MessageText
               message={item}
               mine={item.sender_id === userId}
+              // The list is newest first, so the message above is the next one.
+              after={newestFirst[index + 1]}
               onLongPress={() =>
                 Alert.alert('Report this message?', `Reporting also blocks ${name}.`, [
                   { text: 'Cancel', style: 'cancel' },
@@ -249,24 +251,39 @@ function Conversation({ connection }: { connection: Connection }) {
 }
 
 // Plain text, as in the mockups: theirs on the left, the member's own on the right.
+// A message bubble: the member's own filled on the right, the other
+// member's soft on the left. Messages in a row from the same sender sit close
+// together; a change of sender gets more room.
 function MessageText({
   message,
   mine,
+  after,
   onLongPress,
 }: {
   message: Message;
   mine: boolean;
+  // The message shown just above this one, if any.
+  after: Message | undefined;
   onLongPress: () => void;
 }) {
+  const theme = useTheme();
+  const gap = !after ? 0 : after.sender_id === message.sender_id ? Spacing.one : Spacing.three;
   return (
-    <Pressable
-      onLongPress={mine ? undefined : onLongPress}
-      accessibilityHint={mine ? undefined : 'Long press to report'}
-      style={[styles.message, mine ? styles.mine : styles.theirs]}>
-      <ThemedText selectable style={[styles.messageText, mine && styles.mineText]}>
-        {message.body}
-      </ThemedText>
-    </Pressable>
+    <View style={{ paddingTop: gap }}>
+      <Pressable
+        onLongPress={mine ? undefined : onLongPress}
+        accessibilityHint={mine ? undefined : 'Long press to report'}
+        style={[
+          styles.bubble,
+          mine
+            ? [styles.mine, { backgroundColor: theme.text }]
+            : [styles.theirs, { backgroundColor: theme.backgroundElement }],
+        ]}>
+        <ThemedText selectable style={[styles.messageText, mine && { color: theme.background }]}>
+          {message.body}
+        </ThemedText>
+      </Pressable>
+    </View>
   );
 }
 
@@ -423,17 +440,19 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
-    paddingHorizontal: Spacing.four,
+    paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.three,
-    gap: Spacing.three,
   },
   hint: {
     textAlign: 'center',
     // The list is inverted, so flip the hint back upright.
     transform: [{ scaleY: -1 }],
   },
-  message: {
-    maxWidth: '85%',
+  bubble: {
+    maxWidth: '80%',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: 20,
   },
   theirs: {
     alignSelf: 'flex-start',
@@ -442,12 +461,9 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
   },
   messageText: {
-    fontFamily: Type.bold,
+    fontFamily: Type.regular,
     fontSize: 17,
-    lineHeight: 24,
-  },
-  mineText: {
-    textAlign: 'right',
+    lineHeight: 23,
   },
   composer: {
     width: '100%',

@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
-import { Spacing } from '@/constants/theme';
+import { Colors, Spacing } from '@/constants/theme';
 import { useDevSignIn } from '@/lib/dev-shortcuts';
 import { MemberProvider, useMember } from '@/lib/member';
 import { queryClient } from '@/lib/query';
@@ -27,10 +27,17 @@ const FONTS: Record<string, number> = {
   'AveriaSerifLibre-Light': require('@/assets/fonts/AveriaSerifLibre-Light.ttf'),
 };
 
+// The navigators' screen backgrounds follow the app's own colours, so cards
+// (backgroundElement) stand out against the page in light mode as in dark.
+const navigationThemes = {
+  light: { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: Colors.light.background } },
+  dark: { ...DarkTheme, colors: { ...DarkTheme.colors, background: Colors.dark.background } },
+};
+
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={navigationThemes[colorScheme === 'dark' ? 'dark' : 'light']}>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
           <MemberProvider>

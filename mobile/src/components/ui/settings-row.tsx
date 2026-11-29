@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import type { ReactNode } from 'react';
+import { Children, Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -58,18 +58,32 @@ export function SettingsSection({ title, children }: { title: string; children: 
       <ThemedText type="small" themeColor="textSecondary" style={styles.sectionTitle}>
         {title}
       </ThemedText>
-      <View style={[styles.group, { backgroundColor: theme.backgroundElement }]}>{children}</View>
+      <View style={[styles.group, { backgroundColor: theme.backgroundElement }]}>
+        {Children.toArray(children).map((child, i) => (
+          <Fragment key={i}>
+            {/* Detached: inset from both edges of the card. */}
+            {i > 0 && <View style={[styles.divider, { backgroundColor: theme.divider }]} />}
+            {child}
+          </Fragment>
+        ))}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Each row has the same space above and below its text, so a row's text
+  // sits as far from the card's edge as from the divider next to it.
   row: {
-    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
     paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.three,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: Spacing.three,
   },
   // The label keeps its full width; a long value (an email) is shortened.
   label: {

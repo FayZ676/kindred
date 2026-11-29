@@ -7,12 +7,14 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { MaxContentWidth, Spacing, Type } from '@/constants/theme';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useConnections, useRespondToRequest, type Connection } from '@/lib/connections';
 import { useSignedUrls } from '@/lib/photos';
 
 // Requests waiting on the member, and the ones they've sent.
 export default function RequestsScreen() {
-  const { data, error, isPending, isRefetching, refetch } = useConnections();
+  const { data, error, isPending, refetch } = useConnections();
+  const pull = usePullToRefresh(refetch);
   const respond = useRespondToRequest();
 
   const sections = useMemo(() => {
@@ -79,7 +81,7 @@ export default function RequestsScreen() {
         keyExtractor={(c) => c.connection_id}
         contentContainerStyle={[styles.list, sections.length === 0 && styles.emptyList]}
         contentInsetAdjustmentBehavior="automatic"
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
+        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         renderSectionHeader={({ section }) => (
           <ThemedText type="small" themeColor="textSecondary" style={styles.sectionTitle}>
             {section.title}

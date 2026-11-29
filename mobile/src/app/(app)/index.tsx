@@ -7,14 +7,16 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useMember } from '@/lib/member';
 import { useSignedUrls } from '@/lib/photos';
 import { useMatches } from '@/lib/profiles';
 
 // The member's matches, nearest first. Tapping one opens their profile.
 export default function MatchesScreen() {
-  const { data, error, isPending, isRefetching, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
+  const { data, error, isPending, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useMatches();
+  const pull = usePullToRefresh(refetch);
 
   const paused = useMember().profile?.is_active === false;
   const cards = useMemo(() => data?.pages.flat() ?? [], [data]);
@@ -50,7 +52,7 @@ export default function MatchesScreen() {
         )}
         contentContainerStyle={[styles.list, cards.length === 0 && styles.emptyList]}
         contentInsetAdjustmentBehavior="automatic"
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
+        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
         onEndReached={() => {
           if (hasNextPage && !isFetchingNextPage) fetchNextPage();
         }}
