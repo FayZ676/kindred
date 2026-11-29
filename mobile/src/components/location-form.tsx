@@ -144,7 +144,7 @@ export function LocationForm({ title, subtitle, submitLabel, initial, onSubmit }
         <View style={[styles.place, { backgroundColor: theme.backgroundElement }]}>
           <ThemedText type="smallBold">{place.name ?? 'Location found'}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            {place.latitude.toFixed(2)}, {place.longitude.toFixed(2)}
+            Only you see this. Others see how far away you are.
           </ThemedText>
         </View>
       )}
