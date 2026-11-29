@@ -26,7 +26,11 @@ export default function EmailScreen() {
     const { error } = await supabase.auth.updateUser({ email: address });
     setSending(false);
     if (error) {
-      setError(error.message);
+      setError(
+        error.code === 'email_exists'
+          ? 'That email belongs to another Kindred account. Use a different email, or contact the Kindred team if it should be yours.'
+          : error.message,
+      );
       return;
     }
     router.push({ pathname: '/onboarding/email-code', params: { email: address } });
