@@ -7,15 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Choices } from '@/components/ui/choices';
 import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
-
-// null means anywhere: long-distance relationships are common in the community.
-const DISTANCES = [
-  { value: 50, label: '50 km' },
-  { value: 100, label: '100 km' },
-  { value: 250, label: '250 km' },
-  { value: 500, label: '500 km' },
-  { value: null, label: 'Anywhere' },
-] as const;
+import { radiusOptions } from '@/lib/distance';
 
 export type Preferences = { minAge: number; maxAge: number; distanceKm: number | null };
 
@@ -97,7 +89,7 @@ export function PreferencesForm({ title, subtitle, submitLabel, initial, onSubmi
         <ThemedText type="smallBold">Distance</ThemedText>
         <Choices
           accessibilityLabel="Distance"
-          options={DISTANCES}
+          options={radiusOptions(initial.distanceKm)}
           selected={distanceKm}
           onSelect={setDistanceKm}
         />

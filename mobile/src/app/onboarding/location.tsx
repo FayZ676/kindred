@@ -8,7 +8,7 @@ export default function LocationScreen() {
   return (
     <LocationForm
       title="Where are you?"
-      subtitle="Members only ever see how far away you are, rounded to the kilometre."
+      subtitle="Members only ever see roughly how far away you are."
       submitLabel="Continue"
       initial={
         draft.latitude !== null && draft.longitude !== null

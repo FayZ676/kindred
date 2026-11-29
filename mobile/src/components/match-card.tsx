@@ -5,6 +5,7 @@ import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { formatDistanceAway } from '@/lib/distance';
 import type { ProfileCard } from '@/lib/profiles';
 
 // A match in the list: photo, name and age, and the start of their about.
@@ -26,7 +27,7 @@ export function MatchCard({ card, photoUrl }: { card: ProfileCard; photoUrl: str
             <NameAndAge name={card.name} age={card.age} size={30} />
             {card.distanceKm !== null && (
               <ThemedText type="small" themeColor="textSecondary">
-                {formatDistance(card.distanceKm)}
+                {formatDistanceAway(card.distanceKm)}
               </ThemedText>
             )}
           </View>
@@ -50,10 +51,6 @@ export function NameAndAge({ name, age, size }: { name: string; age: number; siz
       </ThemedText>
     </ThemedText>
   );
-}
-
-export function formatDistance(km: number) {
-  return km < 1 ? 'Less than 1 km away' : `${km.toLocaleString()} km away`;
 }
 
 const styles = StyleSheet.create({

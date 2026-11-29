@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 
 import { PreferencesForm, type Preferences } from '@/components/preferences-form';
+import { DEFAULT_RADIUS_KM } from '@/lib/distance';
 import { useMember } from '@/lib/member';
 import { stepRoutes } from '@/lib/onboarding';
 import { ageOn, toDateString, useDraft } from '@/lib/onboarding-draft';
@@ -43,7 +44,7 @@ export default function PreferencesScreen() {
       subtitle="Only you see these. You can change them any time."
       submitLabel="Continue"
       // Suggested from the member's own age; they confirm or change it.
-      initial={{ minAge: Math.max(18, ownAge - 5), maxAge: ownAge + 5, distanceKm: 100 }}
+      initial={{ minAge: Math.max(18, ownAge - 5), maxAge: ownAge + 5, distanceKm: DEFAULT_RADIUS_KM }}
       onSubmit={createProfile}
     />
   );

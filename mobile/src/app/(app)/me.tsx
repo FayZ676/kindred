@@ -9,6 +9,7 @@ import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { SettingsRow, SettingsSection } from '@/components/ui/settings-row';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { formatRadius } from '@/lib/distance';
 import { useMember } from '@/lib/member';
 import { ageOn } from '@/lib/onboarding-draft';
 import { useSignedUrls } from '@/lib/photos';
@@ -27,9 +28,7 @@ export default function MeScreen() {
 
   if (!profile || !session) return null;
 
-  const seeking = `${profile.seeking_min_age}–${profile.seeking_max_age} · ${
-    profile.seeking_max_distance_km === null ? 'Anywhere' : `${profile.seeking_max_distance_km} km`
-  }`;
+  const seeking = `${profile.seeking_min_age}–${profile.seeking_max_age} · ${formatRadius(profile.seeking_max_distance_km)}`;
 
   async function setVisible(visible: boolean) {
     setPausing(true);

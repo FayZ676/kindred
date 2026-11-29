@@ -3,12 +3,13 @@ import { Fragment } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { formatDistance, NameAndAge } from '@/components/match-card';
+import { NameAndAge } from '@/components/match-card';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { formatDistanceAway } from '@/lib/distance';
 import { useSignedUrls } from '@/lib/photos';
 import { useConnectionWith, useProfile, useRequestConnection, type ProfileCard } from '@/lib/profiles';
 import { useSession } from '@/lib/session';
@@ -131,7 +132,7 @@ function ProfileBody({ card }: { card: ProfileCard }) {
         <NameAndAge name={card.name} age={card.age} size={36} />
         {card.distanceKm !== null && (
           <ThemedText type="small" themeColor="textSecondary" style={styles.distance}>
-            {formatDistance(card.distanceKm)}
+            {formatDistanceAway(card.distanceKm)}
           </ThemedText>
         )}
       </View>

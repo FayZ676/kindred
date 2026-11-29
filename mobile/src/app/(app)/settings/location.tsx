@@ -10,7 +10,7 @@ export default function EditLocationScreen() {
   return (
     <LocationForm
       title="Moved?"
-      subtitle="Set where you are now. Members only ever see how far away you are, rounded to the kilometre."
+      subtitle="Set where you are now. Members only ever see roughly how far away you are."
       submitLabel="Save"
       initial={null}
       onSubmit={async (place) => {
