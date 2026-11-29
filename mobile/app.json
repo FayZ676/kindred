@@ -54,7 +54,8 @@
         }
       ],
       "expo-notifications",
-      "expo-localization"
+      "expo-localization",
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,
