@@ -1,14 +1,19 @@
 import { Stack } from 'expo-router';
 
 import { Type } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { DraftProvider } from '@/lib/onboarding-draft';
 
 export default function OnboardingLayout() {
+  const theme = useTheme();
   return (
     <DraftProvider>
       <Stack
         screenOptions={{
-          headerTransparent: true,
+          // Solid, like the rest of the app, so FormScreen needn't make room under it.
+          headerStyle: { backgroundColor: theme.background },
+          headerShadowVisible: false,
+          headerTintColor: theme.text,
           headerTitle: '',
           headerBackButtonDisplayMode: 'minimal',
           headerTitleStyle: { fontFamily: Type.bold },

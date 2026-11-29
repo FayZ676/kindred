@@ -19,7 +19,8 @@ type FormScreenProps = PropsWithChildren<{
 export function FormScreen({ title, subtitle, error, footer, children }: FormScreenProps) {
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      {/* Always below a solid header, which already clears the status bar. */}
+      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -49,7 +50,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.six,
+    paddingTop: Spacing.three,
     paddingBottom: Spacing.four,
     gap: Spacing.four,
   },
