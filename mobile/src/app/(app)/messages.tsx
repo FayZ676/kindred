@@ -57,7 +57,7 @@ export default function MessagesScreen() {
           <View style={styles.empty}>
             <ThemedText type="smallBold">No conversations yet</ThemedText>
             <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
-              When someone accepts your request, or you accept theirs, your conversation appears here.
+              Your conversations will show up here.
             </ThemedText>
           </View>
         }

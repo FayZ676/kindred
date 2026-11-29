@@ -70,7 +70,7 @@ function Paused() {
     <View style={styles.empty}>
       <ThemedText type="smallBold">Your profile is paused</ThemedText>
       <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
-        While it&apos;s paused, you won&apos;t see anyone new and no one new will see you.
+        You won&apos;t see or be seen by anyone new.
       </ThemedText>
       <Button variant="plain" title="Change in settings" onPress={() => router.push('/me')} />
     </View>
@@ -82,8 +82,7 @@ function NoMatches() {
     <View style={styles.empty}>
       <ThemedText type="smallBold">No one new to meet yet</ThemedText>
       <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
-        Kindred is still small. New members join all the time, and you&apos;ll see them here when they
-        fit what you&apos;re looking for. Widening your age range or distance can help.
+        New people will show up here as they join.
       </ThemedText>
     </View>
   );

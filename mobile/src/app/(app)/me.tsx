@@ -82,8 +82,7 @@ export default function MeScreen() {
       </SettingsSection>
       {!profile.is_active && (
         <ThemedText type="small" themeColor="textSecondary" style={styles.note}>
-          Your profile is paused: no one new will see you, and you won&apos;t see anyone new. Your
-          conversations carry on as normal.
+          Paused: no one new sees you. Your conversations carry on.
         </ThemedText>
       )}
 

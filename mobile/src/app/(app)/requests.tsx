@@ -125,7 +125,7 @@ export default function RequestsScreen() {
           <View style={styles.empty}>
             <ThemedText type="smallBold">No requests</ThemedText>
             <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
-              When someone asks to connect with you, they&apos;ll appear here.
+              Requests to connect will show up here.
             </ThemedText>
           </View>
         }
