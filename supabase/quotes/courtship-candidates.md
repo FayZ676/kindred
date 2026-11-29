@@ -8,6 +8,56 @@ the `quotes` table (body, source) and the app shows the author's name.
 
 "…" marks where a sentence was cut to keep it short enough for the screen.
 
+## Poetic: the strongest candidates
+
+Collected on 29 November 2026 from the most lyrical sources: the marriage
+prayers, 'Abdu'l-Bahá's marriage tablets, and the Hidden Words. Copied from
+the pages linked; check each word for word before use.
+
+**Marriage prayers** ('Abdu'l-Bahá, *Bahá'í Prayers*, "Marriage";
+[page](https://www.bahai.org/library/authoritative-texts/prayers/bahai-prayers/3)).
+These are lines from prayers, so most end mid-sentence.
+
+- [ ] **P1.** "O my Lord, O my Lord! These two bright orbs are wedded in Thy love,"
+- [ ] **P2.** "wed Thou in the heaven of Thy mercy these two birds of the nest of Thy love,"
+- [ ] **P3.** "Make Thou this marriage to be as threading lights of Thine abounding grace,"
+- [ ] **P4.** "that there may branch out from this great tree boughs that will grow green and flourishing"
+
+**Marriage tablets** ('Abdu'l-Bahá, *Selections from the Writings of
+'Abdu'l-Bahá*; [page](https://www.bahai.org/library/authoritative-texts/abdul-baha/selections-writings-abdul-baha/5)).
+
+- [ ] **P5.** "Praise be to God, those two faithful birds have sought shelter in one nest." (§88)
+- [ ] **P6.** "Strive, then, to abide, heart and soul, with each other as two doves in the nest, for this is to be blessed in both worlds." (§92)
+- [ ] **P7.** "for this real oneness is a gleaming out of the love of God." (§84)
+- [ ] **P8.** "Thus is the primal oneness made to appear; thus is laid the foundation of love in the spirit." (§87)
+- [ ] **P9.** "both are enamored of the same matchless Face, both live and move through the same spirit,…" (§84, cut)
+
+**The Hidden Words** (Bahá'u'lláh, Part One, from the Arabic;
+[page](https://www.bahai.org/library/authoritative-texts/bahaullah/hidden-words/2)).
+These speak of the soul's love for God rather than between two people, but
+they're among the most beautiful lines in the Writings.
+
+- [ ] **P10.** "I loved thy creation, hence I created thee." (No. 4)
+- [ ] **P11.** "Out of the clay of love I molded thee, how dost thou busy thyself with another?" (No. 13)
+- [ ] **P12.** "I have breathed within thee a breath of My own Spirit, that thou mayest be My lover." (No. 19)
+- [ ] **P13.** "Thy heart is My home; sanctify it for My descent." (No. 59)
+- [ ] **P14.** "Thy Paradise is My love; thy heavenly home, reunion with Me." (No. 6)
+- [ ] **P15.** "My love is in thee, know it, that thou mayest find Me near unto thee." (No. 10)
+
+### About the mockup's quote
+
+"When two souls are united in love and harmony, they become as one light" is
+a paraphrase, not 'Abdu'l-Bahá's words. It rewords his tablet now in
+*Selections* §84, which the older *Bahá'í World Faith* (1943, pp. 372–373)
+translated as the two "are quickened with one Life and are illumined with one
+Light" ([page](https://www.ibiblio.org/Bahai/Texts/EN/BWF/BWF-71.html)); the
+current authorized translation reads "both are illumined by the same glory".
+Don't attribute the paraphrase to him.
+
+---
+
+# First collection (more practical)
+
 ## Suggested for the opening screen
 
 Complete sentences, short, and warm in tone.
