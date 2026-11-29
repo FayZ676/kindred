@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { devSkipPush } from '@/lib/dev-shortcuts';
 import { supabase } from '@/lib/supabase';
 
 // Must match the channelId the database sends (notify_member in 13_push.sql).
@@ -45,7 +46,7 @@ let registeredToken: string | null = null;
 // Quietly does nothing where push isn't possible: permission denied, no EAS
 // project configured yet, or Expo Go on Android.
 async function registerForPush() {
-  if (Platform.OS !== 'ios' && Platform.OS !== 'android') return;
+  if ((Platform.OS !== 'ios' && Platform.OS !== 'android') || devSkipPush) return;
 
   if (Platform.OS === 'android') {
     // Android 13+ only shows the permission prompt once a channel exists.

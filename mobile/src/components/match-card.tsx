@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDistanceAway } from '@/lib/distance';
 import type { ProfileCard } from '@/lib/profiles';
@@ -78,16 +78,13 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
   },
   name: {
-    fontFamily: Fonts.serif,
-    fontWeight: 700,
+    fontFamily: Type.bold,
   },
   age: {
-    fontFamily: Fonts.serif,
-    fontWeight: 400,
+    fontFamily: Type.regular,
   },
   about: {
-    fontFamily: Fonts.serif,
-    fontStyle: 'italic',
+    fontFamily: Type.italic,
     fontSize: 17,
     lineHeight: 25,
   },

@@ -53,6 +53,18 @@ export const Fonts = Platform.select({
   },
 });
 
+// Averia Serif Libre, the website's typeface, embedded by the expo-font
+// plugin (app.json). Each face is its own family, named after its file, so
+// iOS and Android pick the same one; set the face here rather than
+// fontWeight or fontStyle.
+export const Type = {
+  light: 'AveriaSerifLibre-Light',
+  regular: 'AveriaSerifLibre-Regular',
+  italic: 'AveriaSerifLibre-Italic',
+  bold: 'AveriaSerifLibre-Bold',
+  boldItalic: 'AveriaSerifLibre-BoldItalic',
+} as const;
+
 export const Spacing = {
   half: 2,
   one: 4,

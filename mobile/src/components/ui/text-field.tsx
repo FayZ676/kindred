@@ -1,6 +1,6 @@
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export function TextField({ style, ...rest }: TextInputProps) {
@@ -20,6 +20,7 @@ const styles = StyleSheet.create({
     minHeight: 50,
     borderRadius: Spacing.three,
     paddingHorizontal: Spacing.three,
+    fontFamily: Type.regular,
     fontSize: 18,
   },
 });

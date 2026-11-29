@@ -6,7 +6,7 @@ import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
-import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatWhen, useConnections, type Connection } from '@/lib/connections';
 import { useSignedUrls } from '@/lib/photos';
@@ -173,15 +173,14 @@ const styles = StyleSheet.create({
   },
   name: {
     flex: 1,
-    fontFamily: Fonts.serif,
-    fontWeight: 700,
+    fontFamily: Type.bold,
     fontSize: 18,
   },
   preview: {
     flex: 1,
   },
   unreadPreview: {
-    fontWeight: 700,
+    fontFamily: Type.bold,
   },
   badge: {
     minWidth: 22,

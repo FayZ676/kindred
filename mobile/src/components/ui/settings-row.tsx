@@ -29,13 +29,15 @@ export function SettingsRow({ label, value, href, onPress, accessory, destructiv
       onPress={href ? () => router.push(href) : onPress}
       disabled={!tappable}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
-      <ThemedText themeColor={destructive ? 'danger' : 'text'} style={styles.label}>
+      <ThemedText themeColor={destructive ? 'danger' : 'text'} numberOfLines={1} style={styles.label}>
         {label}
       </ThemedText>
-      {value !== undefined && (
+      {value !== undefined ? (
         <ThemedText themeColor="textSecondary" numberOfLines={1} style={styles.value}>
           {value}
         </ThemedText>
+      ) : (
+        <View style={styles.value} />
       )}
       {accessory}
       {href && (
@@ -69,11 +71,13 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     paddingHorizontal: Spacing.three,
   },
+  // The label keeps its full width; a long value (an email) is shortened.
   label: {
-    flex: 1,
+    flexShrink: 0,
   },
   value: {
-    flexShrink: 1,
+    flex: 1,
+    textAlign: 'right',
   },
   section: {
     gap: Spacing.two,

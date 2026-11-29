@@ -66,7 +66,7 @@ export default function MeScreen() {
       </SettingsSection>
 
       <SettingsSection title="Matching">
-        <SettingsRow label="Who you hope to meet" value={seeking} href="/settings/preferences" />
+        <SettingsRow label="Looking for" value={seeking} href="/settings/preferences" />
         <SettingsRow label="Blocked members" href="/settings/blocked" />
         <SettingsRow
           label="Show me to others"

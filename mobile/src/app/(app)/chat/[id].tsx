@@ -21,7 +21,7 @@ import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
-import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   markRead,
@@ -442,8 +442,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
   },
   messageText: {
-    fontFamily: Fonts.serif,
-    fontWeight: 600,
+    fontFamily: Type.bold,
     fontSize: 17,
     lineHeight: 24,
   },
@@ -465,8 +464,7 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   starter: {
-    fontFamily: Fonts.serif,
-    fontWeight: 600,
+    fontFamily: Type.bold,
     fontSize: 16,
     lineHeight: 22,
   },
@@ -497,7 +495,7 @@ const styles = StyleSheet.create({
     flex: 1,
     maxHeight: 120,
     paddingVertical: Spacing.two,
-    fontFamily: Fonts.serif,
+    fontFamily: Type.regular,
     fontSize: 16,
   },
   parting: {
@@ -508,8 +506,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   partingNote: {
-    fontFamily: Fonts.serif,
-    fontStyle: 'italic',
+    fontFamily: Type.italic,
     fontSize: 17,
     lineHeight: 24,
   },

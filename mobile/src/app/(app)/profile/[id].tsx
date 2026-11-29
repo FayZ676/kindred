@@ -8,7 +8,7 @@ import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
-import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, Type } from '@/constants/theme';
 import { formatDistanceAway } from '@/lib/distance';
 import { useSignedUrls } from '@/lib/photos';
 import { useConnectionWith, useProfile, useRequestConnection, type ProfileCard } from '@/lib/profiles';
@@ -188,8 +188,7 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
   },
   distance: {
-    fontFamily: Fonts.serif,
-    fontStyle: 'italic',
+    fontFamily: Type.italic,
   },
   photo: {
     width: '100%',
@@ -200,14 +199,12 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   heading: {
-    fontFamily: Fonts.serif,
-    fontWeight: 700,
+    fontFamily: Type.bold,
     fontSize: 24,
     lineHeight: 30,
   },
   answer: {
-    fontFamily: Fonts.serif,
-    fontStyle: 'italic',
+    fontFamily: Type.italic,
     fontSize: 18,
     lineHeight: 27,
   },

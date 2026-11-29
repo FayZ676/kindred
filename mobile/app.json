@@ -55,7 +55,19 @@
       ],
       "expo-notifications",
       "expo-localization",
-      "expo-image"
+      "expo-image",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/AveriaSerifLibre-Regular.ttf",
+            "./assets/fonts/AveriaSerifLibre-Italic.ttf",
+            "./assets/fonts/AveriaSerifLibre-Bold.ttf",
+            "./assets/fonts/AveriaSerifLibre-BoldItalic.ttf",
+            "./assets/fonts/AveriaSerifLibre-Light.ttf"
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

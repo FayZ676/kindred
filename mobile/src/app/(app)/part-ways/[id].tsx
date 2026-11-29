@@ -5,7 +5,7 @@ import { StyleSheet } from 'react-native';
 import { FormScreen } from '@/components/form-screen';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { usePartWays } from '@/lib/connections';
 
 // Ending a connection always comes with a note to the other member. The
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.three,
     paddingBottom: Spacing.three,
     textAlignVertical: 'top',
-    fontFamily: Fonts.serif,
+    fontFamily: Type.regular,
     fontSize: 17,
     lineHeight: 24,
   },

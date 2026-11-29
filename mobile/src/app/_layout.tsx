@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
+import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,12 +9,23 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
+import { useDevSignIn } from '@/lib/dev-shortcuts';
 import { MemberProvider, useMember } from '@/lib/member';
 import { queryClient } from '@/lib/query';
 import { currentStep } from '@/lib/onboarding';
 import { SessionProvider, useSession } from '@/lib/session';
 
 SplashScreen.preventAutoHideAsync();
+
+// Averia Serif Libre. Builds embed it (expo-font in app.json); loading it here
+// too covers the web, and development builds made before a font was added.
+const FONTS: Record<string, number> = {
+  'AveriaSerifLibre-Regular': require('@/assets/fonts/AveriaSerifLibre-Regular.ttf'),
+  'AveriaSerifLibre-Italic': require('@/assets/fonts/AveriaSerifLibre-Italic.ttf'),
+  'AveriaSerifLibre-Bold': require('@/assets/fonts/AveriaSerifLibre-Bold.ttf'),
+  'AveriaSerifLibre-BoldItalic': require('@/assets/fonts/AveriaSerifLibre-BoldItalic.ttf'),
+  'AveriaSerifLibre-Light': require('@/assets/fonts/AveriaSerifLibre-Light.ttf'),
+};
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -36,7 +48,9 @@ export default function RootLayout() {
 function RootNavigator() {
   const { session, isLoading: sessionLoading } = useSession();
   const { profile, answerCount, isLoading: memberLoading, error, refresh } = useMember();
-  const isLoading = sessionLoading || memberLoading;
+  const [fontsLoaded] = useFonts(FONTS);
+  useDevSignIn(!!session);
+  const isLoading = sessionLoading || memberLoading || !fontsLoaded;
 
   useEffect(() => {
     if (!isLoading) SplashScreen.hide();

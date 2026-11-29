@@ -3,9 +3,10 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Fonts, Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useInboxBadges, useLiveUpdates } from '@/lib/connections';
+import { useDevStartRoute } from '@/lib/dev-shortcuts';
 import { useBadgeCount, useNotificationTaps, usePushRegistration } from '@/lib/push';
 import { useSession } from '@/lib/session';
 
@@ -17,6 +18,7 @@ export default function AppLayout() {
   usePushRegistration(userId);
   useNotificationTaps();
   useBadgeCount(unread);
+  useDevStartRoute();
 
   return (
     <Stack
@@ -24,6 +26,7 @@ export default function AppLayout() {
         headerShadowVisible: false,
         headerStyle: { backgroundColor: theme.background },
         headerTintColor: theme.text,
+        headerTitleStyle: { fontFamily: Type.bold },
         headerBackButtonDisplayMode: 'minimal',
         headerTitle: '',
       }}>
@@ -31,6 +34,7 @@ export default function AppLayout() {
         name="index"
         options={{
           headerTitle: () => <ThemedText style={styles.wordmark}>Kindred</ThemedText>,
+          headerTitleAlign: 'center',
           headerLeft: () => <ProfileIcon />,
           headerRight: () => <InboxIcons />,
           // iOS 26 sits header buttons on a shared glass pill; show them plain,
@@ -97,8 +101,7 @@ function HeaderIcon({ href, label, icon, dot = false }: HeaderIconProps) {
 
 const styles = StyleSheet.create({
   wordmark: {
-    fontFamily: Fonts.serif,
-    fontWeight: 700,
+    fontFamily: Type.bold,
     fontSize: 24,
     lineHeight: 30,
   },
