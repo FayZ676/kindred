@@ -1,6 +1,7 @@
+import { Image, type ImageStyle } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Fragment } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View, type StyleProp } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NameAndAge } from '@/components/match-card';
@@ -102,69 +103,80 @@ export default function ProfileScreen() {
   );
 }
 
-// The full profile: name and age, profile photo and About, then each answer.
-// Extra photos are spaced out between the answers.
+// The full profile, words first (as in the mockups): name and age, then the
+// profile photo at a modest size beside About, then each answer. Extra photos
+// sit at the end as thumbnails; any photo opens full screen when tapped.
 function ProfileBody({ card }: { card: ProfileCard }) {
   const paths = [card.profilePhoto, ...card.photos].filter((p): p is string => p !== null);
   const urls = useSignedUrls(paths);
+  const [viewing, setViewing] = useState<string | null>(null);
 
-  // Spread the extra photos evenly: photo k follows answer floor((k+1)·n/(m+1)),
-  // and index -1 means straight after About.
-  const n = card.answers.length;
-  const m = card.photos.length;
-  const photosAfter = new Map<number, string[]>();
-  card.photos.forEach((photo, k) => {
-    const after = Math.floor(((k + 1) * n) / (m + 1)) - 1;
-    photosAfter.set(after, [...(photosAfter.get(after) ?? []), photo]);
-  });
-
-  const photos = (after: number) =>
-    photosAfter.get(after)?.map((photo) => (
-      <ProfilePhoto
-        key={photo}
-        path={photo}
-        url={urls[photo]}
-        style={styles.photo}
-        accessibilityLabel={`Another photo of ${card.name}`}
-      />
-    ));
+  const photo = (path: string, style: StyleProp<ImageStyle>, label: string) => (
+    <Pressable
+      key={path}
+      onPress={() => setViewing(path)}
+      accessibilityRole="imagebutton"
+      accessibilityLabel={`${label}. Tap to view larger.`}>
+      <ProfilePhoto path={path} url={urls[path]} style={style} accessibilityLabel={label} />
+    </Pressable>
+  );
 
   return (
-    <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic">
-      <View style={styles.identity}>
-        <NameAndAge name={card.name} age={card.age} size={36} />
-        {card.distanceKm !== null && (
-          <ThemedText type="small" themeColor="textSecondary" style={styles.distance}>
-            {formatDistanceAway(card.distanceKm)}
-          </ThemedText>
-        )}
-      </View>
-
-      <ProfilePhoto
-        path={card.profilePhoto}
-        url={card.profilePhoto ? urls[card.profilePhoto] : undefined}
-        style={styles.photo}
-        accessibilityLabel={`Photo of ${card.name}`}
-      />
-
-      {card.about.length > 0 && (
-        <View style={styles.section}>
-          <ThemedText style={styles.heading}>About me</ThemedText>
-          <ThemedText style={styles.answer}>{card.about}</ThemedText>
+    <>
+      <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic">
+        <View style={styles.identity}>
+          <NameAndAge name={card.name} age={card.age} size={36} />
+          {card.distanceKm !== null && (
+            <ThemedText type="small" themeColor="textSecondary" style={styles.distance}>
+              {formatDistanceAway(card.distanceKm)}
+            </ThemedText>
+          )}
         </View>
-      )}
-      {photos(-1)}
 
-      {card.answers.map((answer, i) => (
-        <Fragment key={answer.question_id}>
-          <View style={styles.section}>
+        <View style={styles.intro}>
+          {card.profilePhoto && (
+            <View style={styles.introPhoto}>
+              {photo(card.profilePhoto, styles.mainPhoto, `Photo of ${card.name}`)}
+            </View>
+          )}
+          {card.about.length > 0 && (
+            <View style={[styles.section, styles.introText]}>
+              <ThemedText style={styles.heading}>About me</ThemedText>
+              <ThemedText style={styles.answer}>{card.about}</ThemedText>
+            </View>
+          )}
+        </View>
+
+        {card.answers.map((answer) => (
+          <View key={answer.question_id} style={styles.section}>
             <ThemedText style={styles.heading}>{answer.prompt}</ThemedText>
             <ThemedText style={styles.answer}>{answer.answer}</ThemedText>
           </View>
-          {photos(i)}
-        </Fragment>
-      ))}
-    </ScrollView>
+        ))}
+
+        {card.photos.length > 0 && (
+          <View style={styles.thumbnails}>
+            {card.photos.map((path) => photo(path, styles.thumbnail, `Another photo of ${card.name}`))}
+          </View>
+        )}
+      </ScrollView>
+
+      <Modal visible={viewing !== null} animationType="fade" onRequestClose={() => setViewing(null)}>
+        <Pressable
+          style={styles.viewer}
+          onPress={() => setViewing(null)}
+          accessibilityRole="button"
+          accessibilityLabel="Close photo">
+          {viewing && (
+            <Image
+              source={{ uri: urls[viewing], cacheKey: viewing }}
+              style={StyleSheet.absoluteFill}
+              contentFit="contain"
+            />
+          )}
+        </Pressable>
+      </Modal>
+    </>
   );
 }
 
@@ -193,10 +205,35 @@ const styles = StyleSheet.create({
   distance: {
     fontFamily: Type.italic,
   },
-  photo: {
+  // Beside About, the photo takes about two-fifths of the width.
+  intro: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.three,
+  },
+  introPhoto: {
+    width: '42%',
+  },
+  introText: {
+    flex: 1,
+  },
+  mainPhoto: {
     width: '100%',
     aspectRatio: 4 / 5,
     borderRadius: Spacing.three,
+  },
+  thumbnails: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  thumbnail: {
+    width: 96,
+    aspectRatio: 4 / 5,
+    borderRadius: Spacing.two,
+  },
+  viewer: {
+    flex: 1,
+    backgroundColor: '#000',
   },
   section: {
     gap: Spacing.two,
