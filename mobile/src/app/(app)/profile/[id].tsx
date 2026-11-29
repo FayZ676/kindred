@@ -88,11 +88,14 @@ export default function ProfileScreen() {
           ) : (
             <Button title="Ask to connect" onPress={() => askToConnect(card)} loading={request.isPending} />
           )}
-          <Button
-            variant="plain"
-            title={`Report ${card.name}`}
-            onPress={() => router.push({ pathname: '/report/[id]', params: { id: card.id, name: card.name } })}
-          />
+          {/* Once there's a conversation, reporting lives in its options menu. */}
+          {!status && (
+            <Button
+              variant="plain"
+              title={`Report ${card.name}`}
+              onPress={() => router.push({ pathname: '/report/[id]', params: { id: card.id, name: card.name } })}
+            />
+          )}
         </SafeAreaView>
       )}
     </ThemedView>

@@ -40,6 +40,9 @@ import { useSession } from '@/lib/session';
 
 const STARTERS_SHOWN = 5;
 
+// Types an action as a SheetAction, so its icon is checked as an SF Symbol.
+const action = (a: SheetAction) => a;
+
 export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: connection, isPending } = useConnection(id);
@@ -147,23 +150,31 @@ function Conversation({ connection }: { connection: Connection }) {
 
   // While blocked, their profile is hidden and there's nothing to part from.
   const actions: SheetAction[] = [
-    ...(blocked ? [] : [{ label: `View ${name}'s profile`, onPress: viewProfile }]),
+    ...(blocked
+      ? []
+      : [action({ label: `View ${name}'s profile`, icon: 'person.crop.circle', onPress: viewProfile })]),
     ...(open
       ? [
-          {
+          action({
             label: 'Part ways',
+            icon: 'hand.wave',
             onPress: () =>
               router.push({
                 pathname: '/part-ways/[id]',
                 params: { id: connection.connection_id, name },
               }),
-          },
+          }),
         ]
       : []),
-    { label: `Report ${name}`, onPress: () => report(), destructive: true },
+    action({
+      label: `Report ${name}`,
+      icon: 'exclamationmark.bubble',
+      onPress: () => report(),
+      destructive: true,
+    }),
     blocked
-      ? { label: `Unblock ${name}`, onPress: confirmUnblock }
-      : { label: `Block ${name}`, onPress: confirmBlock, destructive: true },
+      ? action({ label: `Unblock ${name}`, icon: 'hand.raised.slash', onPress: confirmUnblock })
+      : action({ label: `Block ${name}`, icon: 'hand.raised', onPress: confirmBlock, destructive: true }),
   ];
 
   return (
@@ -183,6 +194,24 @@ function Conversation({ connection }: { connection: Connection }) {
               />
             </Pressable>
           ),
+          // iOS: the system pull-down menu, straight from the button. Android
+          // has no equivalent, so it opens the action sheet instead.
+          unstable_headerRightItems: () => [
+            {
+              type: 'menu',
+              label: 'More options',
+              icon: { type: 'sfSymbol', name: 'ellipsis' },
+              menu: {
+                items: actions.map((action) => ({
+                  type: 'action',
+                  label: action.label,
+                  icon: action.icon ? { type: 'sfSymbol', name: action.icon } : undefined,
+                  destructive: action.destructive,
+                  onPress: action.onPress,
+                })),
+              },
+            },
+          ],
           headerRight: () => (
             <Pressable onPress={() => setMenuOpen(true)} accessibilityLabel="More options" hitSlop={12}>
               <SymbolView

@@ -1,3 +1,4 @@
+import type { SFSymbol } from 'expo-symbols';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -5,7 +6,8 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-export type SheetAction = { label: string; onPress: () => void; destructive?: boolean };
+// icon is an SF Symbol, shown where the action appears in an iOS menu.
+export type SheetAction = { label: string; onPress: () => void; destructive?: boolean; icon?: SFSymbol };
 
 type ActionSheetProps = {
   visible: boolean;
