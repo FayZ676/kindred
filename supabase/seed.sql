@@ -29,22 +29,18 @@ insert into conversation_starters (prompt) values
     ('How do you like to spend a Holy Day?'),
     ('What would you want to be remembered for?');
 
--- Verify every quotation and reference before use.
+-- The opening quotes: passages on love, approved 29 November 2026 from
+-- supabase/quotes/courtship-candidates.md (P7–P15). Same as the hosted project.
 insert into quotes (body, source) values
-    ('Bahá''í marriage is the commitment of the two parties one to the other, and their mutual attachment of mind and heart.',
-     '''Abdu''l-Bahá, Selections from the Writings of ''Abdu''l-Bahá'),
-    ('Enter into wedlock, O people, that ye may bring forth one who will make mention of Me amid My servants.',
-     'Bahá''u''lláh, The Kitáb-i-Aqdas'),
-    ('O Son of Being! Love Me, that I may love thee. If thou lovest Me not, My love can in no wise reach thee.',
-     'Bahá''u''lláh, The Hidden Words'),
-    ('Let your vision be world-embracing, rather than confined to your own self.',
-     'Bahá''u''lláh, Gleanings from the Writings of Bahá''u''lláh'),
-    ('Be generous in prosperity, and thankful in adversity.',
-     'Bahá''u''lláh, Gleanings from the Writings of Bahá''u''lláh'),
-    ('Truthfulness is the foundation of all human virtues.',
-     '''Abdu''l-Bahá, quoted in The Advent of Divine Justice'),
-    ('The earth is but one country, and mankind its citizens.',
-     'Bahá''u''lláh, Gleanings from the Writings of Bahá''u''lláh');
+  ('…for this real oneness is a gleaming out of the love of God.', '''Abdu''l-Bahá, Selections from the Writings of ''Abdu''l-Bahá, 84'),
+  ('Thus is the primal oneness made to appear; thus is laid the foundation of love in the spirit.', '''Abdu''l-Bahá, Selections from the Writings of ''Abdu''l-Bahá, 87'),
+  ('…both are enamored of the same matchless Face, both live and move through the same spirit…', '''Abdu''l-Bahá, Selections from the Writings of ''Abdu''l-Bahá, 84'),
+  ('I loved thy creation, hence I created thee.', 'Bahá''u''lláh, The Hidden Words, Arabic 4'),
+  ('Out of the clay of love I molded thee, how dost thou busy thyself with another?', 'Bahá''u''lláh, The Hidden Words, Arabic 13'),
+  ('I have breathed within thee a breath of My own Spirit, that thou mayest be My lover.', 'Bahá''u''lláh, The Hidden Words, Arabic 19'),
+  ('Thy heart is My home; sanctify it for My descent.', 'Bahá''u''lláh, The Hidden Words, Arabic 59'),
+  ('Thy Paradise is My love; thy heavenly home, reunion with Me.', 'Bahá''u''lláh, The Hidden Words, Arabic 6'),
+  ('My love is in thee, know it, that thou mayest find Me near unto thee.', 'Bahá''u''lláh, The Hidden Words, Arabic 10');
 
 -- Demo members, so the matches list has someone in it locally. Local only:
 -- seed.sql never runs against the hosted project. Their photo paths point at
