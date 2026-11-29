@@ -448,10 +448,13 @@ const styles = StyleSheet.create({
     // The list is inverted, so flip the hint back upright.
     transform: [{ scaleY: -1 }],
   },
+  // Averia sits low in its line on iOS, so even padding looks top-heavy;
+  // 2pt more below than above centres the text by eye.
   bubble: {
     maxWidth: '80%',
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+    paddingTop: Spacing.two - 2,
+    paddingBottom: Spacing.two + 2,
     borderRadius: 20,
   },
   theirs: {
