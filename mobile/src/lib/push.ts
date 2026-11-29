@@ -109,6 +109,7 @@ function openFromNotification(response: Notifications.NotificationResponse) {
 // that launched the app. Mount inside the signed-in app, where those routes exist.
 export function useNotificationTaps() {
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     let mounted = true;
     Notifications.getLastNotificationResponseAsync().then((response) => {
       if (mounted && response) {
@@ -130,6 +131,7 @@ export function useNotificationTaps() {
 // Keeps the app icon badge equal to the member's unread messages.
 export function useBadgeCount(unread: number) {
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     Notifications.setBadgeCountAsync(unread).catch(() => {});
   }, [unread]);
 }

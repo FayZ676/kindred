@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ProfilePhoto } from '@/components/profile-photo';
@@ -12,33 +12,36 @@ import type { ProfileCard } from '@/lib/profiles';
 export function MatchCard({ card, photoUrl }: { card: ProfileCard; photoUrl: string | undefined }) {
   const theme = useTheme();
   return (
-    <Link href={{ pathname: '/profile/[id]', params: { id: card.id } }} asChild>
-      <Pressable
-        accessibilityLabel={`${card.name}, ${card.age}`}
-        style={({ pressed }) => [styles.card, { borderColor: theme.backgroundSelected, opacity: pressed ? 0.8 : 1 }]}>
-        <View style={styles.header}>
-          <ProfilePhoto
-            path={card.profilePhoto}
-            url={photoUrl}
-            style={styles.photo}
-            accessibilityLabel={`Photo of ${card.name}`}
-          />
-          <View style={styles.identity}>
-            <NameAndAge name={card.name} age={card.age} size={30} />
-            {card.distanceKm !== null && (
-              <ThemedText type="small" themeColor="textSecondary">
-                {formatDistanceAway(card.distanceKm)}
-              </ThemedText>
-            )}
-          </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${card.name}, ${card.age}`}
+      onPress={() => router.push({ pathname: '/profile/[id]', params: { id: card.id } })}
+      style={({ pressed }) => [
+        styles.card,
+        { borderColor: theme.backgroundSelected, opacity: pressed ? 0.8 : 1 },
+      ]}>
+      <View style={styles.header}>
+        <ProfilePhoto
+          path={card.profilePhoto}
+          url={photoUrl}
+          style={styles.photo}
+          accessibilityLabel={`Photo of ${card.name}`}
+        />
+        <View style={styles.identity}>
+          <NameAndAge name={card.name} age={card.age} size={30} />
+          {card.distanceKm !== null && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {formatDistanceAway(card.distanceKm)}
+            </ThemedText>
+          )}
         </View>
-        {card.about.length > 0 && (
-          <ThemedText style={styles.about} numberOfLines={6}>
-            {card.about}
-          </ThemedText>
-        )}
-      </Pressable>
-    </Link>
+      </View>
+      {card.about.length > 0 && (
+        <ThemedText style={styles.about} numberOfLines={6}>
+          {card.about}
+        </ThemedText>
+      )}
+    </Pressable>
   );
 }
 

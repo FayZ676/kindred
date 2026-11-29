@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
@@ -70,9 +70,7 @@ function Paused() {
       <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
         You won&apos;t see matches or appear in anyone else&apos;s while it&apos;s paused.
       </ThemedText>
-      <Link href="/me" asChild>
-        <Button variant="plain" title="Change in settings" />
-      </Link>
+      <Button variant="plain" title="Change in settings" onPress={() => router.push('/me')} />
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
@@ -78,46 +78,46 @@ function ConversationRow({ conversation: c, photoUrl }: { conversation: Connecti
   const unread = c.unread > 0;
 
   return (
-    <Link href={{ pathname: '/chat/[id]', params: { id: c.connection_id } }} asChild>
-      <Pressable
-        accessibilityLabel={`${c.member_name}. ${preview}${unread ? `. ${c.unread} unread` : ''}`}
-        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}>
-        <ProfilePhoto
-          path={c.member_photo}
-          url={photoUrl}
-          style={styles.photo}
-          accessibilityLabel={`Photo of ${c.member_name}`}
-        />
-        <View style={styles.rowText}>
-          <View style={styles.rowTop}>
-            <ThemedText style={styles.name} numberOfLines={1}>
-              {c.member_name}
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push({ pathname: '/chat/[id]', params: { id: c.connection_id } })}
+      accessibilityLabel={`${c.member_name}. ${preview}${unread ? `. ${c.unread} unread` : ''}`}
+      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}>
+      <ProfilePhoto
+        path={c.member_photo}
+        url={photoUrl}
+        style={styles.photo}
+        accessibilityLabel={`Photo of ${c.member_name}`}
+      />
+      <View style={styles.rowText}>
+        <View style={styles.rowTop}>
+          <ThemedText style={styles.name} numberOfLines={1}>
+            {c.member_name}
+          </ThemedText>
+          {c.last_message_at && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {formatWhen(c.last_message_at)}
             </ThemedText>
-            {c.last_message_at && (
-              <ThemedText type="small" themeColor="textSecondary">
-                {formatWhen(c.last_message_at)}
-              </ThemedText>
-            )}
-          </View>
-          <View style={styles.rowTop}>
-            <ThemedText
-              type="small"
-              themeColor={unread ? 'text' : 'textSecondary'}
-              style={[styles.preview, unread && styles.unreadPreview]}
-              numberOfLines={1}>
-              {preview}
-            </ThemedText>
-            {unread && (
-              <View style={[styles.badge, { backgroundColor: theme.text }]}>
-                <ThemedText type="smallBold" style={{ color: theme.background }}>
-                  {c.unread}
-                </ThemedText>
-              </View>
-            )}
-          </View>
+          )}
         </View>
-      </Pressable>
-    </Link>
+        <View style={styles.rowTop}>
+          <ThemedText
+            type="small"
+            themeColor={unread ? 'text' : 'textSecondary'}
+            style={[styles.preview, unread && styles.unreadPreview]}
+            numberOfLines={1}>
+            {preview}
+          </ThemedText>
+          {unread && (
+            <View style={[styles.badge, { backgroundColor: theme.text }]}>
+              <ThemedText type="smallBold" style={{ color: theme.background }}>
+                {c.unread}
+              </ThemedText>
+            </View>
+          )}
+        </View>
+      </View>
+    </Pressable>
   );
 }
 

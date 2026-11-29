@@ -31,16 +31,32 @@ export default function AppLayout() {
         name="index"
         options={{
           headerTitle: () => <ThemedText style={styles.wordmark}>Kindred</ThemedText>,
-          headerLeft: () => (
-            <HeaderIcon href="/me" label="Your profile and settings" icon={{ ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' }} />
-          ),
+          headerLeft: () => <ProfileIcon />,
           headerRight: () => <InboxIcons />,
+          // iOS 26 sits header buttons on a shared glass pill; show them plain,
+          // as in the mockups.
+          unstable_headerLeftItems: () => [
+            { type: 'custom', element: <ProfileIcon />, hidesSharedBackground: true },
+          ],
+          unstable_headerRightItems: () => [
+            { type: 'custom', element: <InboxIcons />, hidesSharedBackground: true },
+          ],
         }}
       />
       <Stack.Screen name="requests" options={{ headerTitle: 'Requests' }} />
       <Stack.Screen name="messages" options={{ headerTitle: 'Messages' }} />
       <Stack.Screen name="me" options={{ headerTitle: 'You' }} />
     </Stack>
+  );
+}
+
+function ProfileIcon() {
+  return (
+    <HeaderIcon
+      href="/me"
+      label="Your profile and settings"
+      icon={{ ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' }}
+    />
   );
 }
 

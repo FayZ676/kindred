@@ -1,4 +1,4 @@
-import { Link, type Href } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -21,10 +21,12 @@ export function SettingsRow({ label, value, href, onPress, accessory, destructiv
   const theme = useTheme();
   const tappable = !!href || !!onPress;
 
-  const content = (
+  // Navigates on press rather than through <Link asChild>, which drops a
+  // style that depends on the pressed state (the row's whole layout).
+  return (
     <Pressable
       accessibilityRole={tappable ? 'button' : undefined}
-      onPress={onPress}
+      onPress={href ? () => router.push(href) : onPress}
       disabled={!tappable}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}>
       <ThemedText themeColor={destructive ? 'danger' : 'text'} style={styles.label}>
@@ -44,14 +46,6 @@ export function SettingsRow({ label, value, href, onPress, accessory, destructiv
         />
       )}
     </Pressable>
-  );
-
-  return href ? (
-    <Link href={href} asChild>
-      {content}
-    </Link>
-  ) : (
-    content
   );
 }
 
