@@ -10,7 +10,7 @@ import { MaxContentWidth, Spacing, Type } from '@/constants/theme';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useTheme } from '@/hooks/use-theme';
 import { formatWhen, useConnections, type Connection } from '@/lib/connections';
-import { useSignedUrls } from '@/lib/photos';
+import { type PhotoSource, usePhotoSources } from '@/lib/photos';
 
 // Conversations, open and ended, most recent first.
 export default function MessagesScreen() {
@@ -20,7 +20,10 @@ export default function MessagesScreen() {
     () => data?.filter((c) => c.status === 'accepted' || c.status === 'parted') ?? [],
     [data],
   );
-  const urls = useSignedUrls(conversations.flatMap((c) => (c.member_photo ? [c.member_photo] : [])));
+  const photos = usePhotoSources(
+    conversations.flatMap((c) => (c.member_photo ? [c.member_photo] : [])),
+    'thumbnail',
+  );
 
   if (isPending) {
     return (
@@ -47,7 +50,7 @@ export default function MessagesScreen() {
         renderItem={({ item }) => (
           <ConversationRow
             conversation={item}
-            photoUrl={item.member_photo ? urls[item.member_photo] : undefined}
+            photo={item.member_photo ? photos[item.member_photo] : undefined}
           />
         )}
         contentContainerStyle={[styles.list, conversations.length === 0 && styles.emptyList]}
@@ -66,7 +69,7 @@ export default function MessagesScreen() {
   );
 }
 
-function ConversationRow({ conversation: c, photoUrl }: { conversation: Connection; photoUrl?: string }) {
+function ConversationRow({ conversation: c, photo }: { conversation: Connection; photo?: PhotoSource }) {
   const theme = useTheme();
   const preview = c.blocked_by_me
     ? `You blocked ${c.member_name}`
@@ -86,8 +89,7 @@ function ConversationRow({ conversation: c, photoUrl }: { conversation: Connecti
       accessibilityLabel={`${c.member_name}. ${preview}${unread ? `. ${c.unread} unread` : ''}`}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}>
       <ProfilePhoto
-        path={c.member_photo}
-        url={photoUrl}
+        source={photo}
         style={styles.photo}
         accessibilityLabel={`Photo of ${c.member_name}`}
       />

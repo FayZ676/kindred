@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { MaxContentWidth, Spacing, Type } from '@/constants/theme';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useConnections, useRespondToRequest, type Connection } from '@/lib/connections';
-import { useSignedUrls } from '@/lib/photos';
+import { usePhotoSources } from '@/lib/photos';
 
 // Requests waiting on the member, and the ones they've sent.
 export default function RequestsScreen() {
@@ -24,8 +24,9 @@ export default function RequestsScreen() {
       { title: 'Waiting to hear back', data: pending.filter((c) => !c.is_incoming) },
     ].filter((s) => s.data.length > 0);
   }, [data]);
-  const urls = useSignedUrls(
+  const photos = usePhotoSources(
     sections.flatMap((s) => s.data.flatMap((c) => (c.member_photo ? [c.member_photo] : []))),
+    'thumbnail',
   );
 
   function accept(c: Connection) {
@@ -92,8 +93,7 @@ export default function RequestsScreen() {
             <Link href={{ pathname: '/profile/[id]', params: { id: c.member_id } }} asChild>
               <Pressable style={styles.person} accessibilityLabel={`View ${c.member_name}'s profile`}>
                 <ProfilePhoto
-                  path={c.member_photo}
-                  url={c.member_photo ? urls[c.member_photo] : undefined}
+                  source={c.member_photo ? photos[c.member_photo] : undefined}
                   style={styles.photo}
                   accessibilityLabel={`Photo of ${c.member_name}`}
                 />

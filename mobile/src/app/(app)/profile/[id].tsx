@@ -13,7 +13,7 @@ import { WrappedText } from '@/components/wrapped-text';
 import { Button } from '@/components/ui/button';
 import { MaxContentWidth, Spacing, Type } from '@/constants/theme';
 import { formatDistanceAway } from '@/lib/distance';
-import { useSignedUrls } from '@/lib/photos';
+import { usePhotoSources } from '@/lib/photos';
 import { useConnectionWith, useProfile, useRequestConnection, type ProfileCard } from '@/lib/profiles';
 import { useSession } from '@/lib/session';
 
@@ -110,14 +110,14 @@ export default function ProfileScreen() {
 // text wrapping below them), then each answer. Any photo opens full screen.
 function ProfileBody({ card }: { card: ProfileCard }) {
   const paths = [card.profilePhoto, ...card.photos].filter((p): p is string => p !== null);
-  const urls = useSignedUrls(paths);
+  const photos = usePhotoSources(paths, 'full');
   const [viewing, setViewing] = useState<string | null>(null);
   const [contentWidth, setContentWidth] = useState(0);
   const asideWidth = Math.round(contentWidth * 0.42);
 
   const heading = <ThemedText style={styles.heading}>About me</ThemedText>;
   const carousel = (
-    <PhotoCarousel paths={card.photos} urls={urls} width={asideWidth} name={card.name} onOpen={setViewing} />
+    <PhotoCarousel paths={card.photos} sources={photos} width={asideWidth} name={card.name} onOpen={setViewing} />
   );
 
   return (
@@ -130,8 +130,7 @@ function ProfileBody({ card }: { card: ProfileCard }) {
               accessibilityRole="imagebutton"
               accessibilityLabel={`Photo of ${card.name}. Tap to view larger.`}>
               <ProfilePhoto
-                path={card.profilePhoto}
-                url={urls[card.profilePhoto]}
+                source={photos[card.profilePhoto]}
                 style={styles.avatar}
                 accessibilityLabel={`Photo of ${card.name}`}
               />
@@ -186,7 +185,7 @@ function ProfileBody({ card }: { card: ProfileCard }) {
           accessibilityLabel="Close photo">
           {viewing && (
             <Image
-              source={{ uri: urls[viewing], cacheKey: viewing }}
+              source={photos[viewing] ?? null}
               style={StyleSheet.absoluteFill}
               contentFit="contain"
             />

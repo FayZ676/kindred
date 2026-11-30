@@ -12,7 +12,7 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { formatRadius } from '@/lib/distance';
 import { useMember } from '@/lib/member';
 import { ageOn } from '@/lib/onboarding-draft';
-import { useSignedUrls } from '@/lib/photos';
+import { usePhotoSources } from '@/lib/photos';
 import { matchesKey } from '@/lib/profiles';
 import { signOut } from '@/lib/push';
 import { useSession } from '@/lib/session';
@@ -24,7 +24,7 @@ export default function MeScreen() {
   const { profile, refresh } = useMember();
   const queryClient = useQueryClient();
   const [pausing, setPausing] = useState(false);
-  const urls = useSignedUrls(profile?.profile_photo_path ? [profile.profile_photo_path] : []);
+  const photos = usePhotoSources(profile?.profile_photo_path ? [profile.profile_photo_path] : [], 'thumbnail');
 
   if (!profile || !session) return null;
 
@@ -44,8 +44,7 @@ export default function MeScreen() {
       <Link href={{ pathname: '/profile/[id]', params: { id: profile.id } }} asChild>
         <Pressable style={styles.header} accessibilityLabel="See your profile as others see it">
           <ProfilePhoto
-            path={profile.profile_photo_path}
-            url={profile.profile_photo_path ? urls[profile.profile_photo_path] : undefined}
+            source={profile.profile_photo_path ? photos[profile.profile_photo_path] : undefined}
             style={styles.photo}
             accessibilityLabel="Your profile photo"
           />

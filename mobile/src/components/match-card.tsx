@@ -6,10 +6,11 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDistanceAway } from '@/lib/distance';
+import type { PhotoSource } from '@/lib/photos';
 import type { ProfileCard } from '@/lib/profiles';
 
 // A match in the list: photo, name and age, and the start of their about.
-export function MatchCard({ card, photoUrl }: { card: ProfileCard; photoUrl: string | undefined }) {
+export function MatchCard({ card, photo }: { card: ProfileCard; photo: PhotoSource | undefined }) {
   const theme = useTheme();
   return (
     <Pressable
@@ -22,8 +23,7 @@ export function MatchCard({ card, photoUrl }: { card: ProfileCard; photoUrl: str
       ]}>
       <View style={styles.header}>
         <ProfilePhoto
-          path={card.profilePhoto}
-          url={photoUrl}
+          source={photo}
           style={styles.photo}
           accessibilityLabel={`Photo of ${card.name}`}
         />
