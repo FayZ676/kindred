@@ -13,17 +13,31 @@ import { useTheme } from '@/hooks/use-theme';
 // storing where anyone lives.
 const round = (degrees: number) => Math.round(degrees * 100) / 100;
 
-async function describe(latitude: number, longitude: number): Promise<string | null> {
+type Described = Pick<Place, 'name' | 'country' | 'countryCode'>;
+
+async function describe(latitude: number, longitude: number): Promise<Described> {
   try {
     const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
-    if (!place) return null;
-    return [place.city ?? place.subregion ?? place.region, place.country].filter(Boolean).join(', ');
+    if (!place) return { name: null, country: null, countryCode: null };
+    return {
+      name: [place.city ?? place.subregion ?? place.region, place.country].filter(Boolean).join(', '),
+      country: place.country,
+      countryCode: place.isoCountryCode,
+    };
   } catch {
-    return null;
+    return { name: null, country: null, countryCode: null };
   }
 }
 
-export type Place = { latitude: number; longitude: number; name: string | null };
+// country and countryCode are null when the geocoder can't tell, or for a
+// place set earlier and passed back in as initial.
+export type Place = {
+  latitude: number;
+  longitude: number;
+  name: string | null;
+  country: string | null;
+  countryCode: string | null;
+};
 
 type LocationFormProps = {
   title: string;
@@ -60,7 +74,7 @@ export function LocationForm({ title, subtitle, submitLabel, initial, onSubmit }
       const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const latitude = round(coords.latitude);
       const longitude = round(coords.longitude);
-      setPlace({ latitude, longitude, name: await describe(latitude, longitude) });
+      setPlace({ latitude, longitude, ...(await describe(latitude, longitude)) });
     } catch {
       setError("Couldn't find your location. Try searching for your city instead.");
     } finally {
@@ -83,7 +97,8 @@ export function LocationForm({ title, subtitle, submitLabel, initial, onSubmit }
       }
       const latitude = round(match.latitude);
       const longitude = round(match.longitude);
-      setPlace({ latitude, longitude, name: (await describe(latitude, longitude)) ?? query });
+      const described = await describe(latitude, longitude);
+      setPlace({ latitude, longitude, ...described, name: described.name ?? query });
     } catch {
       setError(`Couldn't find "${query}". Try adding the country.`);
     } finally {

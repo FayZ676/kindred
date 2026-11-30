@@ -9,18 +9,20 @@ import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { authErrorMessage } from '@/lib/auth-errors';
-import { toE164 } from '@/lib/phone';
+import { checkPhone } from '@/lib/phone';
+import { OUTSIDE_MESSAGE } from '@/lib/region';
 import { supabase } from '@/lib/supabase';
 
 // Step one of signing in or joining: the member's phone number. Supabase
 // texts a code and creates the account on first sign-in.
 export default function SignInScreen() {
-  const [countryCode, setCountryCode] = useState('1');
   const [number, setNumber] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
-  const phone = toE164(countryCode, number);
+  const check = checkPhone(number);
+  const phone = check.ok ? check.e164 : null;
+  const outside = !check.ok && check.reason === 'outside';
 
   async function sendCode() {
     if (!phone) return;
@@ -46,20 +48,15 @@ export default function SignInScreen() {
             <ThemedText themeColor="textSecondary">
               Enter your phone number. We&apos;ll text you a code to sign in.
             </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              During the beta, Kindred is in the US and Canada.
+            </ThemedText>
           </View>
 
           <View style={styles.phoneRow}>
-            <View style={styles.countryCode}>
-              <ThemedText style={styles.plus}>+</ThemedText>
-              <TextField
-                accessibilityLabel="Country code"
-                value={countryCode}
-                onChangeText={setCountryCode}
-                keyboardType="number-pad"
-                maxLength={3}
-                style={styles.countryInput}
-              />
-            </View>
+            <ThemedText style={styles.countryCode} accessibilityLabel="Country code plus 1">
+              +1
+            </ThemedText>
             <TextField
               accessibilityLabel="Phone number"
               placeholder="Phone number"
@@ -75,6 +72,7 @@ export default function SignInScreen() {
             />
           </View>
 
+          {outside && <ThemedText themeColor="danger">{OUTSIDE_MESSAGE}</ThemedText>}
           {error && <ThemedText themeColor="danger">{error}</ThemedText>}
 
           <Button title="Send code" onPress={sendCode} disabled={!phone} loading={sending} />
@@ -108,16 +106,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   countryCode: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-  },
-  plus: {
+    alignSelf: 'center',
     fontSize: 18,
-  },
-  countryInput: {
-    width: 64,
-    textAlign: 'center',
   },
   numberInput: {
     flex: 1,
