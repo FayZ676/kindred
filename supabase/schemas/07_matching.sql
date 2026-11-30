@@ -14,8 +14,9 @@ create type "profile_card" as (
 -- The members `viewer` can be matched with, nearest first: active, of the
 -- other gender, within the viewer's age window and distance (if any), not
 -- blocked either way, and with no connection between them yet.
--- Both must have a profile photo and have confirmed their email and phone.
--- Every connection starts
+-- Both must have a profile photo, have confirmed their email and phone, and
+-- be members (03a_membership.sql), so lapsed members drop out of everyone's
+-- matches and requests only go to people who can answer. Every connection starts
 -- here, and confirmations are never revoked, so this one check covers
 -- requests, responses and messages too.
 create function "matches_for"("viewer" uuid)
@@ -43,6 +44,7 @@ as $$
       and v.profile_photo_path is not null and t.profile_photo_path is not null
       and vu.email_confirmed_at is not null and vu.phone_confirmed_at is not null
       and tu.email_confirmed_at is not null and tu.phone_confirmed_at is not null
+      and public.is_member(v.id) and public.is_member(t.id)
       and not public.is_blocked(v.id, t.id)
       and not exists (
           select 1 from public.connections c

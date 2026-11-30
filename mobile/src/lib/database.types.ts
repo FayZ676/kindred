@@ -206,6 +206,36 @@ export type Database = {
         }
         Relationships: []
       }
+      memberships: {
+        Row: {
+          expires_at: string | null
+          is_trial: boolean
+          member_id: string
+          product_id: string | null
+          store: string | null
+          updated_at: string
+          will_renew: boolean
+        }
+        Insert: {
+          expires_at?: string | null
+          is_trial?: boolean
+          member_id: string
+          product_id?: string | null
+          store?: string | null
+          updated_at?: string
+          will_renew?: boolean
+        }
+        Update: {
+          expires_at?: string | null
+          is_trial?: boolean
+          member_id?: string
+          product_id?: string | null
+          store?: string | null
+          updated_at?: string
+          will_renew?: boolean
+        }
+        Relationships: []
+      }
       messages: {
         Row: {
           body: string
@@ -551,6 +581,7 @@ export type Database = {
         Returns: boolean
       }
       is_blocked: { Args: { a: string; b: string }; Returns: boolean }
+      is_member: { Args: { member: string }; Returns: boolean }
       mark_read: { Args: { connection_id: string }; Returns: undefined }
       matches_for: {
         Args: { viewer: string }

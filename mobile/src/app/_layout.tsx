@@ -14,6 +14,7 @@ import { devSkipQuote, useDevSignIn } from '@/lib/dev-shortcuts';
 import { MemberProvider, useMember } from '@/lib/member';
 import { queryClient } from '@/lib/query';
 import { currentStep } from '@/lib/onboarding';
+import { usePurchasesIdentity } from '@/lib/purchases';
 import { SessionProvider, useSession } from '@/lib/session';
 
 SplashScreen.preventAutoHideAsync();
@@ -50,17 +51,19 @@ export default function RootLayout() {
   );
 }
 
-// Three mutually exclusive areas: signed out (auth), signed in but not
-// finished onboarding, and the app itself. The splash screen stays up until
+// Four mutually exclusive areas: signed out (auth), signed in but not
+// finished onboarding, onboarded but not a member (the paywall, where the
+// free trial starts), and the app itself. The splash screen stays up until
 // the session and profile are loaded, so no one sees the wrong area flash by.
 function RootNavigator() {
   const { session, isLoading: sessionLoading } = useSession();
-  const { profile, answerCount, isLoading: memberLoading, error, refresh } = useMember();
+  const { profile, answerCount, isMember, isLoading: memberLoading, error, refresh } = useMember();
   const [fontsLoaded] = useFonts(FONTS);
   // One quote per launch, before the app itself.
   const [quoteShown, setQuoteShown] = useState(false);
   const finishQuote = useCallback(() => setQuoteShown(true), []);
   useDevSignIn(!!session);
+  usePurchasesIdentity(session?.user.id);
   const isLoading = sessionLoading || memberLoading || !fontsLoaded;
 
   useEffect(() => {
@@ -74,12 +77,16 @@ function RootNavigator() {
 
   const signedIn = !!session;
   const onboarded = signedIn && currentStep(session.user, profile, answerCount) === null;
+  const inApp = onboarded && isMember;
 
   return (
     <>
       <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Protected guard={onboarded}>
+        <Stack.Protected guard={inApp}>
           <Stack.Screen name="(app)" />
+        </Stack.Protected>
+        <Stack.Protected guard={onboarded && !isMember}>
+          <Stack.Screen name="membership" />
         </Stack.Protected>
         <Stack.Protected guard={signedIn && !onboarded}>
           <Stack.Screen name="onboarding" />
@@ -88,7 +95,7 @@ function RootNavigator() {
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
       </Stack>
-      {onboarded && !quoteShown && !devSkipQuote && <QuoteSplash onDone={finishQuote} />}
+      {inApp && !quoteShown && !devSkipQuote && <QuoteSplash onDone={finishQuote} />}
     </>
   );
 }

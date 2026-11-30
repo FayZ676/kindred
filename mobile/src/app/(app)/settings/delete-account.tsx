@@ -6,6 +6,7 @@ import { FormScreen } from '@/components/form-screen';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
+import { storeName } from '@/lib/purchases';
 import { supabase } from '@/lib/supabase';
 
 // Deletes the account for good through the delete-account Edge Function,
@@ -46,6 +47,10 @@ export default function DeleteAccountScreen() {
         <ThemedText themeColor="textSecondary">• Your profile, photos and answers</ThemedText>
         <ThemedText themeColor="textSecondary">• Your connections and every conversation in them</ThemedText>
         <ThemedText themeColor="textSecondary">• Your phone number and email from Kindred</ThemedText>
+        <ThemedText>
+          Deleting your account doesn&apos;t cancel your membership. Cancel it first in your{' '}
+          {storeName} settings, or you&apos;ll keep being charged.
+        </ThemedText>
         <ThemedText>
           The people you&apos;ve talked with will no longer see you or your messages. If you only need a
           break, you can pause your profile in settings instead.

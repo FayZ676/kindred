@@ -74,7 +74,8 @@ $$;
 revoke execute on function "is_blocked"(uuid, uuid) from public, anon, authenticated;
 
 -- Whether the signed-in member can send messages in this connection: they are
--- in it, it is accepted, and neither member has blocked the other.
+-- in it, it is accepted, neither member has blocked the other, and they are
+-- still a member (03a_membership.sql).
 create function "can_message"("connection_id" uuid)
 returns boolean
 language sql
@@ -88,7 +89,7 @@ as $$
           and c.status = 'accepted'
           and auth.uid() in (c.requester_id, c.recipient_id)
           and not public.is_blocked(c.requester_id, c.recipient_id)
-    );
+    ) and public.is_member(auth.uid());
 $$;
 
 revoke execute on function "can_message"(uuid) from public, anon;

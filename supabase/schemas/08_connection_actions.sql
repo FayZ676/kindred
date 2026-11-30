@@ -35,6 +35,10 @@ as $$
 declare
     result public.connections;
 begin
+    if not public.is_member(auth.uid()) then
+        raise exception 'Kindred membership has ended';
+    end if;
+
     update public.connections
     set status = case when accept then 'accepted' else 'declined' end::public.connection_status,
         responded_at = now()

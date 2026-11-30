@@ -59,6 +59,9 @@ insert into storage.objects (bucket_id, name, owner_id) values
     ('profile-photos', '00000000-0000-0000-0000-00000000000c/profile.jpg', '00000000-0000-0000-0000-00000000000c'),
     ('profile-photos', '00000000-0000-0000-0000-00000000000f/profile.jpg', '00000000-0000-0000-0000-00000000000f');
 
+-- Everyone is a member here; membership.test.sql covers what changes without it.
+insert into memberships (member_id) select id from auth.users;
+
 insert into push_tokens (token, member_id, platform) values
     ('ExponentPushToken[adam]', '00000000-0000-0000-0000-00000000000a', 'ios'),
     ('ExponentPushToken[beth]', '00000000-0000-0000-0000-00000000000b', 'android');

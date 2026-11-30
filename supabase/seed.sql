@@ -90,3 +90,9 @@ select p.id, q.id, 'A demo answer from ' || p.name || '. Real members write thei
 from profiles p
 cross join (select id from questions order by sort_order limit 3) q
 where p.id::text like 'd0000000-%';
+
+-- Demo members are members for good, so they appear in matches and can
+-- message without a store purchase. To make your own local account a member:
+--   insert into memberships (member_id) select id from auth.users where phone = '1555…';
+insert into memberships (member_id)
+select id from profiles where id::text like 'd0000000-%';

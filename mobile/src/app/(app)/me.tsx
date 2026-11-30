@@ -10,10 +10,11 @@ import { ThemedText } from '@/components/themed-text';
 import { SettingsRow, SettingsSection } from '@/components/ui/settings-row';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { formatRadius } from '@/lib/distance';
-import { useMember } from '@/lib/member';
+import { useMember, type Membership } from '@/lib/member';
 import { ageOn } from '@/lib/onboarding-draft';
 import { useSignedUrls } from '@/lib/photos';
 import { matchesKey } from '@/lib/profiles';
+import { manageSubscription, purchasesAvailable } from '@/lib/purchases';
 import { signOut } from '@/lib/push';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -21,7 +22,7 @@ import { supabase } from '@/lib/supabase';
 // Settings: the member's own profile, who they hope to meet, and their account.
 export default function MeScreen() {
   const { session } = useSession();
-  const { profile, refresh } = useMember();
+  const { profile, membership, refresh } = useMember();
   const queryClient = useQueryClient();
   const [pausing, setPausing] = useState(false);
   const urls = useSignedUrls(profile?.profile_photo_path ? [profile.profile_photo_path] : []);
@@ -89,6 +90,11 @@ export default function MeScreen() {
       <SettingsSection title="Account">
         <SettingsRow label="Phone" value={`+${session.user.phone}`} />
         <SettingsRow label="Email" value={session.user.email} />
+        <SettingsRow
+          label="Membership"
+          value={membershipStatus(membership)}
+          onPress={purchasesAvailable ? manageMembership : undefined}
+        />
         <SettingsRow label="Send feedback" href="/settings/feedback" />
         <SettingsRow label="Sign out" onPress={signOut} />
         <SettingsRow label="Delete account" href="/settings/delete-account" destructive />
@@ -99,6 +105,25 @@ export default function MeScreen() {
       </ThemedText>
     </ScrollView>
   );
+}
+
+// "Free trial until 7 Dec", "Renews 30 Dec", "Ends 30 Dec".
+function membershipStatus(membership: Membership | null) {
+  if (!membership) return undefined;
+  if (membership.expires_at === null) return 'Active';
+  const date = new Date(membership.expires_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  if (membership.is_trial) return membership.will_renew ? `Free trial until ${date}` : `Trial ends ${date}`;
+  return membership.will_renew ? `Renews ${date}` : `Ends ${date}`;
+}
+
+// The store's own page, where members change plan or cancel. Changes come
+// back through RevenueCat's webhook, and show here on the next foreground.
+async function manageMembership() {
+  try {
+    await manageSubscription();
+  } catch {
+    Alert.alert("Couldn't open your subscriptions", 'Please try again from your phone\'s settings.');
+  }
 }
 
 const styles = StyleSheet.create({
