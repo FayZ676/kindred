@@ -466,16 +466,19 @@ export type Database = {
       }
       waitlist_signups: {
         Row: {
+          country: string | null
           created_at: string
           email: string
           id: string
         }
         Insert: {
+          country?: string | null
           created_at?: string
           email: string
           id?: string
         }
         Update: {
+          country?: string | null
           created_at?: string
           email?: string
           id?: string
@@ -546,11 +549,13 @@ export type Database = {
           unread: number
         }[]
       }
+      hook_before_user_created: { Args: { event: Json }; Returns: Json }
       in_own_photo_folder: {
         Args: { member: string; paths: string[] }
         Returns: boolean
       }
       is_blocked: { Args: { a: string; b: string }; Returns: boolean }
+      join_waitlist: { Args: { country: string }; Returns: undefined }
       mark_read: { Args: { connection_id: string }; Returns: undefined }
       matches_for: {
         Args: { viewer: string }

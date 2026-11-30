@@ -24,6 +24,15 @@ export function WaitlistForm() {
           placeholder="your.name@email.com"
           className="text-lg border border-gray-300 rounded-lg flex-1 min-w-0 px-4 py-2"
         />
+        <input
+          required
+          type="text"
+          name="fi-text-country"
+          placeholder="Country"
+          autoComplete="country-name"
+          aria-label="Country"
+          className="text-lg border border-gray-300 rounded-lg sm:w-40 min-w-0 px-4 py-2"
+        />
         <button
           type="submit"
           disabled={status === "loading"}
