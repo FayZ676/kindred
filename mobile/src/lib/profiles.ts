@@ -1,6 +1,12 @@
 // Other members as the app shows them: profile cards from get_matches and
 // get_profile, and asking a match to connect.
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import type { Database, Enums } from '@/lib/database.types';
 import { supabase } from '@/lib/supabase';
@@ -100,6 +106,14 @@ export function useRequestConnection() {
       return data;
     },
     onSuccess: (_data, recipientId) => {
+      // Drop the card from the cached matches now, so it is gone the moment
+      // the member is back on the matches page; the refetch confirms it.
+      queryClient.setQueryData<InfiniteData<ProfileCard[], number>>(matchesKey, (matches) =>
+        matches && {
+          ...matches,
+          pages: matches.pages.map((page) => page.filter((card) => card.id !== recipientId)),
+        },
+      );
       queryClient.invalidateQueries({ queryKey: matchesKey });
       queryClient.invalidateQueries({ queryKey: connectionWithKey(recipientId) });
     },
