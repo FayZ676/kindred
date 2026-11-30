@@ -8,6 +8,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { authErrorMessage } from '@/lib/auth-errors';
 import { supabase } from '@/lib/supabase';
 
 const CODE_LENGTH = 6;
@@ -42,7 +43,7 @@ function VerifyCode({ phone }: { phone: string }) {
     if (error) {
       setVerifying(false);
       setCode('');
-      setError(error.message);
+      setError(authErrorMessage(error));
     }
   }
 
@@ -56,7 +57,7 @@ function VerifyCode({ phone }: { phone: string }) {
     setError(null);
     setResendIn(RESEND_AFTER_SECONDS);
     const { error } = await supabase.auth.signInWithOtp({ phone });
-    if (error) setError(error.message);
+    if (error) setError(authErrorMessage(error));
   }
 
   return (

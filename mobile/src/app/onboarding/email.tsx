@@ -5,6 +5,7 @@ import { FormScreen } from '@/components/form-screen';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { signOut } from '@/lib/push';
+import { authErrorMessage } from '@/lib/auth-errors';
 import { supabase } from '@/lib/supabase';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -29,7 +30,7 @@ export default function EmailScreen() {
       setError(
         error.code === 'email_exists'
           ? 'That email belongs to another Kindred account. Use a different email, or contact the Kindred team if it should be yours.'
-          : error.message,
+          : authErrorMessage(error),
       );
       return;
     }

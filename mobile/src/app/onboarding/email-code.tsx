@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native';
 import { FormScreen } from '@/components/form-screen';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
+import { authErrorMessage } from '@/lib/auth-errors';
 import { stepRoutes } from '@/lib/onboarding';
 import { supabase } from '@/lib/supabase';
 
@@ -31,7 +32,7 @@ export default function EmailCodeScreen() {
     setVerifying(false);
     if (error) {
       setCode('');
-      setError(error.message);
+      setError(authErrorMessage(error));
       return;
     }
     router.replace(stepRoutes.details);
@@ -47,7 +48,7 @@ export default function EmailCodeScreen() {
     setError(null);
     setResendIn(RESEND_AFTER_SECONDS);
     const { error } = await supabase.auth.updateUser({ email });
-    if (error) setError(error.message);
+    if (error) setError(authErrorMessage(error));
   }
 
   return (

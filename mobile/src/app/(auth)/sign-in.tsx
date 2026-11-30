@@ -8,6 +8,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { authErrorMessage } from '@/lib/auth-errors';
 import { toE164 } from '@/lib/phone';
 import { supabase } from '@/lib/supabase';
 
@@ -28,7 +29,7 @@ export default function SignInScreen() {
     const { error } = await supabase.auth.signInWithOtp({ phone });
     setSending(false);
     if (error) {
-      setError(error.message);
+      setError(authErrorMessage(error));
       return;
     }
     router.push({ pathname: '/verify', params: { phone } });
