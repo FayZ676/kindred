@@ -1,26 +1,44 @@
-import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { NameAndAge } from '@/components/match-card';
-import { carouselTotalHeight, PhotoCarousel } from '@/components/photo-carousel';
-import { ProfilePhoto } from '@/components/profile-photo';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WrappedText } from '@/components/wrapped-text';
-import { Button } from '@/components/ui/button';
-import { MaxContentWidth, Spacing, Type } from '@/constants/theme';
-import { formatDistanceAway } from '@/lib/distance';
-import { usePhotoSources } from '@/lib/photos';
-import { useConnectionWith, useProfile, useRequestConnection, type ProfileCard } from '@/lib/profiles';
-import { useSession } from '@/lib/session';
+import { ActionSheet } from "@/components/action-sheet";
+import { NameAndAge } from "@/components/match-card";
+import {
+  carouselTotalHeight,
+  PhotoCarousel,
+} from "@/components/photo-carousel";
+import { PhotoViewer } from "@/components/photo-viewer";
+import { ProfilePhoto } from "@/components/profile-photo";
+import { ThemedText } from "@/components/themed-text";
+import { ThemedView } from "@/components/themed-view";
+import { WrappedText } from "@/components/wrapped-text";
+import { Button } from "@/components/ui/button";
+import { MaxContentWidth, Spacing, Type } from "@/constants/theme";
+import { useTheme } from "@/hooks/use-theme";
+import { formatDistanceAway } from "@/lib/distance";
+import { usePhotoSources } from "@/lib/photos";
+import {
+  useConnectionWith,
+  useProfile,
+  useRequestConnection,
+  type ProfileCard,
+} from "@/lib/profiles";
+import { useSession } from "@/lib/session";
 
 const CONNECTION_LABELS = {
-  pending: 'Request pending',
-  declined: 'Not connected',
-  parted: 'You parted ways',
+  pending: "Request pending",
+  declined: "Not connected",
+  parted: "You parted ways",
 } as const;
 
 export default function ProfileScreen() {
@@ -29,24 +47,34 @@ export default function ProfileScreen() {
   const connection = useConnectionWith(id);
   const request = useRequestConnection();
   const isMe = useSession().session?.user.id === id;
+  const theme = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const card = profile.data;
 
   function askToConnect(card: ProfileCard) {
-    Alert.alert(`Ask ${card.name} to connect?`, `${card.name} will be notified and can accept or decline.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Ask to connect',
-        onPress: () =>
-          request.mutate(card.id, {
-            onSuccess: () => {
-              Alert.alert('Request sent', `We'll let you know when ${card.name} responds.`);
-              router.back();
-            },
-            onError: (error) => Alert.alert("Couldn't send your request", error.message),
-          }),
-      },
-    ]);
+    Alert.alert(
+      `Ask ${card.name} to connect?`,
+      `${card.name} will be notified and can accept or decline.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Ask to connect",
+          onPress: () =>
+            request.mutate(card.id, {
+              onSuccess: () => {
+                Alert.alert(
+                  "Request sent",
+                  `We'll let you know when ${card.name} responds.`,
+                );
+                router.back();
+              },
+              onError: (error) =>
+                Alert.alert("Couldn't send your request", error.message),
+            }),
+        },
+      ],
+    );
   }
 
   if (profile.isPending) {
@@ -60,7 +88,9 @@ export default function ProfileScreen() {
   if (profile.error || !card) {
     return (
       <ThemedView style={styles.centered}>
-        <ThemedText type="smallBold">This profile isn&apos;t available</ThemedText>
+        <ThemedText type="smallBold">
+          This profile isn&apos;t available
+        </ThemedText>
         {profile.error && (
           <ThemedText type="small" themeColor="textSecondary">
             {profile.error.message}
@@ -72,63 +102,146 @@ export default function ProfileScreen() {
 
   const status = connection.data?.status;
 
+  // Reporting is rare, so it waits in the options menu rather than beside
+  // "Ask to connect".
+  const report = {
+    label: `Report ${card.name}`,
+    icon: "exclamationmark.bubble" as const,
+    destructive: true,
+    onPress: () =>
+      router.push({
+        pathname: "/report/[id]",
+        params: { id: card.id, name: card.name },
+      }),
+  };
+
   return (
     <ThemedView style={styles.container}>
+      {!isMe && (
+        <Stack.Screen
+          options={{
+            // iOS: the system pull-down menu. Android opens the action sheet.
+            unstable_headerRightItems: () => [
+              {
+                type: "menu",
+                label: "More options",
+                icon: { type: "sfSymbol", name: "ellipsis" },
+                menu: {
+                  items: [
+                    {
+                      type: "action",
+                      label: report.label,
+                      icon: { type: "sfSymbol", name: report.icon },
+                      destructive: true,
+                      onPress: report.onPress,
+                    },
+                  ],
+                },
+              },
+            ],
+            headerRight: () => (
+              <Pressable
+                onPress={() => setMenuOpen(true)}
+                accessibilityLabel="More options"
+                hitSlop={12}
+              >
+                <SymbolView
+                  name={{
+                    ios: "ellipsis",
+                    android: "more_horiz",
+                    web: "more_horiz",
+                  }}
+                  tintColor={theme.text}
+                  size={24}
+                />
+              </Pressable>
+            ),
+          }}
+        />
+      )}
       <ProfileBody card={card} />
       {!isMe && !connection.isPending && (
-        <SafeAreaView edges={['bottom']} style={styles.footer}>
-          {status === 'accepted' ? (
+        <SafeAreaView edges={["bottom"]} style={styles.footer}>
+          {status === "accepted" ? (
             <Button
               title="Message"
               onPress={() =>
-                router.push({ pathname: '/chat/[id]', params: { id: connection.data!.id } })
+                router.push({
+                  pathname: "/chat/[id]",
+                  params: { id: connection.data!.id },
+                })
               }
             />
           ) : status ? (
-            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.status}>
+            <ThemedText
+              type="smallBold"
+              themeColor="textSecondary"
+              style={styles.status}
+            >
               {CONNECTION_LABELS[status]}
             </ThemedText>
           ) : (
-            <Button title="Ask to connect" onPress={() => askToConnect(card)} loading={request.isPending} />
-          )}
-          {/* Once there's a conversation, reporting lives in its options menu. */}
-          {!status && (
             <Button
-              variant="plain"
-              title={`Report ${card.name}`}
-              onPress={() => router.push({ pathname: '/report/[id]', params: { id: card.id, name: card.name } })}
+              title="Ask to connect"
+              onPress={() => askToConnect(card)}
+              loading={request.isPending}
             />
           )}
         </SafeAreaView>
       )}
+      <ActionSheet
+        visible={menuOpen}
+        actions={[report]}
+        onClose={() => setMenuOpen(false)}
+      />
     </ThemedView>
   );
 }
 
 // The full profile, words first: the profile photo small beside the name and
 // age, then About with the other photos to swipe through beside it (the
-// text wrapping below them), then each answer. Any photo opens full screen.
+// text wrapping below them), then each answer. Any photo opens a full-screen
+// viewer of them all.
 function ProfileBody({ card }: { card: ProfileCard }) {
-  const paths = [card.profilePhoto, ...card.photos].filter((p): p is string => p !== null);
-  const photos = usePhotoSources(paths, 'full');
+  const paths = [card.profilePhoto, ...card.photos].filter(
+    (p): p is string => p !== null,
+  );
+  const photos = usePhotoSources(paths, "full");
   const [viewing, setViewing] = useState<string | null>(null);
   const [contentWidth, setContentWidth] = useState(0);
   const asideWidth = Math.round(contentWidth * 0.42);
 
-  const heading = <ThemedText style={styles.heading}>About me</ThemedText>;
+  const heading = (
+    <ThemedText themeColor="textSecondary" style={styles.heading}>
+      About me
+    </ThemedText>
+  );
   const carousel = (
-    <PhotoCarousel paths={card.photos} sources={photos} width={asideWidth} name={card.name} onOpen={setViewing} />
+    <PhotoCarousel
+      paths={card.photos}
+      sources={photos}
+      width={asideWidth}
+      name={card.name}
+      onOpen={setViewing}
+    />
   );
 
   return (
     <>
-      <ScrollView contentContainerStyle={styles.body} contentInsetAdjustmentBehavior="automatic">
-        <View style={styles.identity} onLayout={(e) => setContentWidth(e.nativeEvent.layout.width)}>
+      <ScrollView
+        contentContainerStyle={styles.body}
+        contentInsetAdjustmentBehavior="automatic"
+      >
+        <View
+          style={styles.identity}
+          onLayout={(e) => setContentWidth(e.nativeEvent.layout.width)}
+        >
           {card.profilePhoto && (
             <Pressable
               onPress={() => setViewing(card.profilePhoto)}
               accessibilityRole="imagebutton"
-              accessibilityLabel={`Photo of ${card.name}. Tap to view larger.`}>
+              accessibilityLabel={`Photo of ${card.name}. Tap to view larger.`}
+            >
               <ProfilePhoto
                 source={photos[card.profilePhoto]}
                 style={styles.avatar}
@@ -139,7 +252,11 @@ function ProfileBody({ card }: { card: ProfileCard }) {
           <View style={styles.identityText}>
             <NameAndAge name={card.name} age={card.age} size={32} />
             {card.distanceKm !== null && (
-              <ThemedText type="small" themeColor="textSecondary" style={styles.distance}>
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                style={styles.distance}
+              >
                 {formatDistanceAway(card.distanceKm)}
               </ThemedText>
             )}
@@ -171,27 +288,21 @@ function ProfileBody({ card }: { card: ProfileCard }) {
 
         {card.answers.map((answer) => (
           <View key={answer.question_id} style={styles.section}>
-            <ThemedText style={styles.heading}>{answer.prompt}</ThemedText>
-            <ThemedText style={styles.answer}>{answer.answer}</ThemedText>
+            <ThemedText themeColor="textSecondary" style={styles.heading}>
+              {answer.prompt}
+            </ThemedText>
+            <ThemedText style={styles.answer}>“{answer.answer}”</ThemedText>
           </View>
         ))}
       </ScrollView>
 
-      <Modal visible={viewing !== null} animationType="fade" onRequestClose={() => setViewing(null)}>
-        <Pressable
-          style={styles.viewer}
-          onPress={() => setViewing(null)}
-          accessibilityRole="button"
-          accessibilityLabel="Close photo">
-          {viewing && (
-            <Image
-              source={photos[viewing] ?? null}
-              style={StyleSheet.absoluteFill}
-              contentFit="contain"
-            />
-          )}
-        </Pressable>
-      </Modal>
+      <PhotoViewer
+        paths={paths}
+        sources={photos}
+        name={card.name}
+        start={viewing}
+        onClose={() => setViewing(null)}
+      />
     </>
   );
 }
@@ -202,22 +313,22 @@ const styles = StyleSheet.create({
   },
   centered: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     gap: Spacing.two,
     padding: Spacing.four,
   },
   body: {
-    width: '100%',
+    width: "100%",
     maxWidth: MaxContentWidth,
-    alignSelf: 'center',
+    alignSelf: "center",
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.five,
     gap: Spacing.four,
   },
   identity: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: Spacing.three,
   },
   distance: {
@@ -232,29 +343,26 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: Spacing.one,
   },
-  viewer: {
-    flex: 1,
-    backgroundColor: '#000',
-  },
   section: {
     gap: Spacing.two,
   },
+  // Questions are quiet labels; the answers, in quotes, carry the voice.
   heading: {
     fontFamily: Type.bold,
-    fontSize: 24,
-    lineHeight: 30,
+    fontSize: 16,
+    lineHeight: 22,
   },
   answer: {
     fontFamily: Type.italic,
-    fontSize: 18,
-    lineHeight: 27,
+    fontSize: 20,
+    lineHeight: 30,
   },
   footer: {
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
   },
   status: {
-    textAlign: 'center',
+    textAlign: "center",
     paddingVertical: Spacing.three,
   },
 });
