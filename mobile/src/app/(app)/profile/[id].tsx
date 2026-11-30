@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { MaxContentWidth, Spacing, Type } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { formatDistanceAway } from "@/lib/distance";
-import { useSignedUrls } from "@/lib/photos";
+import { usePhotoSources } from "@/lib/photos";
 import {
   useConnectionWith,
   useProfile,
@@ -206,7 +206,7 @@ function ProfileBody({ card }: { card: ProfileCard }) {
   const paths = [card.profilePhoto, ...card.photos].filter(
     (p): p is string => p !== null,
   );
-  const urls = useSignedUrls(paths);
+  const photos = usePhotoSources(paths, "full");
   const [viewing, setViewing] = useState<string | null>(null);
   const [contentWidth, setContentWidth] = useState(0);
   const asideWidth = Math.round(contentWidth * 0.42);
@@ -219,7 +219,7 @@ function ProfileBody({ card }: { card: ProfileCard }) {
   const carousel = (
     <PhotoCarousel
       paths={card.photos}
-      urls={urls}
+      sources={photos}
       width={asideWidth}
       name={card.name}
       onOpen={setViewing}
@@ -243,8 +243,7 @@ function ProfileBody({ card }: { card: ProfileCard }) {
               accessibilityLabel={`Photo of ${card.name}. Tap to view larger.`}
             >
               <ProfilePhoto
-                path={card.profilePhoto}
-                url={urls[card.profilePhoto]}
+                source={photos[card.profilePhoto]}
                 style={styles.avatar}
                 accessibilityLabel={`Photo of ${card.name}`}
               />
@@ -299,7 +298,7 @@ function ProfileBody({ card }: { card: ProfileCard }) {
 
       <PhotoViewer
         paths={paths}
-        urls={urls}
+        sources={photos}
         name={card.name}
         start={viewing}
         onClose={() => setViewing(null)}

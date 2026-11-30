@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { useMember } from '@/lib/member';
-import { useSignedUrls } from '@/lib/photos';
+import { usePhotoSources } from '@/lib/photos';
 import { useMatches } from '@/lib/profiles';
 
 // The member's matches, nearest first. Tapping one opens their profile.
@@ -20,7 +20,10 @@ export default function MatchesScreen() {
 
   const paused = useMember().profile?.is_active === false;
   const cards = useMemo(() => data?.pages.flat() ?? [], [data]);
-  const urls = useSignedUrls(cards.flatMap((c) => (c.profilePhoto ? [c.profilePhoto] : [])));
+  const photos = usePhotoSources(
+    cards.flatMap((c) => (c.profilePhoto ? [c.profilePhoto] : [])),
+    'thumbnail',
+  );
 
   if (isPending) {
     return (
@@ -48,7 +51,7 @@ export default function MatchesScreen() {
         data={cards}
         keyExtractor={(card) => card.id}
         renderItem={({ item }) => (
-          <MatchCard card={item} photoUrl={item.profilePhoto ? urls[item.profilePhoto] : undefined} />
+          <MatchCard card={item} photo={item.profilePhoto ? photos[item.profilePhoto] : undefined} />
         )}
         contentContainerStyle={[styles.list, cards.length === 0 && styles.emptyList]}
         contentInsetAdjustmentBehavior="automatic"

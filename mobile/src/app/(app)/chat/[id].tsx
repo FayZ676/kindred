@@ -34,7 +34,7 @@ import {
   type Connection,
   type Message,
 } from '@/lib/connections';
-import { useSignedUrls } from '@/lib/photos';
+import { usePhotoSources } from '@/lib/photos';
 import { setOpenConversation } from '@/lib/push';
 import { useSession } from '@/lib/session';
 
@@ -77,7 +77,7 @@ function Conversation({ connection }: { connection: Connection }) {
   const name = connection.member_name;
   const blocked = connection.blocked_by_me;
   const open = connection.status === 'accepted' && !blocked;
-  const urls = useSignedUrls(connection.member_photo ? [connection.member_photo] : []);
+  const photos = usePhotoSources(connection.member_photo ? [connection.member_photo] : [], 'thumbnail');
 
   // Read up to now on opening, and again whenever their message arrives.
   const lastFromThem = messages.findLast((m) => m.sender_id !== userId)?.id;
@@ -187,8 +187,7 @@ function Conversation({ connection }: { connection: Connection }) {
               disabled={blocked}
               accessibilityLabel={blocked ? `Photo of ${name}` : `View ${name}'s profile`}>
               <ProfilePhoto
-                path={connection.member_photo}
-                url={connection.member_photo ? urls[connection.member_photo] : undefined}
+                source={connection.member_photo ? photos[connection.member_photo] : undefined}
                 style={styles.headerPhoto}
                 accessibilityLabel={`Photo of ${name}`}
               />

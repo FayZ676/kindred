@@ -8,7 +8,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { formatWhen, useBlockedMembers, useUnblock } from '@/lib/connections';
-import { useSignedUrls } from '@/lib/photos';
+import { usePhotoSources } from '@/lib/photos';
 
 // Everyone the member has blocked (including by reporting), with name, age,
 // photo and when, so they can be sure who they're unblocking.
@@ -16,7 +16,10 @@ export default function BlockedMembersScreen() {
   const { data, error, isPending, refetch } = useBlockedMembers();
   const unblock = useUnblock();
   const members = useMemo(() => data ?? [], [data]);
-  const urls = useSignedUrls(members.flatMap((m) => (m.profile_photo ? [m.profile_photo] : [])));
+  const photos = usePhotoSources(
+    members.flatMap((m) => (m.profile_photo ? [m.profile_photo] : [])),
+    'thumbnail',
+  );
 
   function confirmUnblock(memberId: string, name: string) {
     Alert.alert(
@@ -60,8 +63,7 @@ export default function BlockedMembersScreen() {
         renderItem={({ item: m }) => (
           <View style={styles.row}>
             <ProfilePhoto
-              path={m.profile_photo}
-              url={m.profile_photo ? urls[m.profile_photo] : undefined}
+              source={m.profile_photo ? photos[m.profile_photo] : undefined}
               style={styles.photo}
               accessibilityLabel={`Photo of ${m.name}`}
             />

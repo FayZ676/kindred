@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useMember } from '@/lib/member';
-import { deletePhoto, pickAndUploadPhoto, useSignedUrls } from '@/lib/photos';
+import { deletePhoto, type PhotoSource, pickAndUploadPhoto, usePhotoSources } from '@/lib/photos';
 import { supabase } from '@/lib/supabase';
 
 const EXTRA_PHOTOS = 3;
@@ -30,7 +30,10 @@ export function PhotosForm({ title, subtitle, submitLabel, onDone }: PhotosFormP
   const main = profile?.profile_photo_path ?? null;
   const extras = profile?.photo_paths ?? [];
   const slots = [main, ...Array.from({ length: EXTRA_PHOTOS }, (_, i) => extras[i] ?? null)];
-  const urls = useSignedUrls(slots.filter((p): p is string => p !== null));
+  const sources = usePhotoSources(
+    slots.filter((p): p is string => p !== null),
+    'full',
+  );
 
   async function save(nextMain: string | null, nextExtras: string[]) {
     if (!profile) return;
@@ -107,7 +110,7 @@ export function PhotosForm({ title, subtitle, submitLabel, onDone }: PhotosFormP
             key={slot}
             width={slotWidth}
             label={slot === 0 ? 'Profile photo' : `Photo ${slot + 1}`}
-            url={path ? urls[path] : undefined}
+            source={path ? sources[path] : undefined}
             filled={!!path}
             busy={busySlot === slot}
             disabled={busySlot !== null}
@@ -122,14 +125,14 @@ export function PhotosForm({ title, subtitle, submitLabel, onDone }: PhotosFormP
 type PhotoSlotProps = {
   width: number;
   label: string;
-  url: string | undefined;
+  source: PhotoSource | undefined;
   filled: boolean;
   busy: boolean;
   disabled: boolean;
   onPress: () => void;
 };
 
-function PhotoSlot({ width, label, url, filled, busy, disabled, onPress }: PhotoSlotProps) {
+function PhotoSlot({ width, label, source, filled, busy, disabled, onPress }: PhotoSlotProps) {
   const theme = useTheme();
   return (
     <Pressable
@@ -138,7 +141,7 @@ function PhotoSlot({ width, label, url, filled, busy, disabled, onPress }: Photo
       onPress={onPress}
       disabled={disabled}
       style={[styles.slot, { width, height: width * (5 / 4), backgroundColor: theme.backgroundElement }]}>
-      {url && <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" />}
+      {source && <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" />}
       {busy ? (
         <ActivityIndicator color={theme.text} />
       ) : (

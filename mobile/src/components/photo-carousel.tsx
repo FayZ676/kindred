@@ -4,10 +4,11 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import type { PhotoSource } from '@/lib/photos';
 
 type PhotoCarouselProps = {
   paths: string[];
-  urls: Record<string, string>;
+  sources: Record<string, PhotoSource>;
   width: number;
   name: string;
   onOpen: (path: string) => void;
@@ -20,7 +21,7 @@ export const carouselTotalHeight = (width: number, count: number) =>
 
 // Photos to swipe through one at a time, with dots for where you are.
 // Tapping one opens it full screen.
-export function PhotoCarousel({ paths, urls, width, name, onOpen }: PhotoCarouselProps) {
+export function PhotoCarousel({ paths, sources, width, name, onOpen }: PhotoCarouselProps) {
   const theme = useTheme();
   const [index, setIndex] = useState(0);
   const height = carouselHeight(width);
@@ -41,8 +42,7 @@ export function PhotoCarousel({ paths, urls, width, name, onOpen }: PhotoCarouse
             accessibilityRole="imagebutton"
             accessibilityLabel={`Photo ${i + 1} of ${paths.length} of ${name}. Tap to view larger.`}>
             <ProfilePhoto
-              path={item}
-              url={urls[item]}
+              source={sources[item]}
               style={{ width, height }}
               accessibilityLabel={`Photo of ${name}`}
             />

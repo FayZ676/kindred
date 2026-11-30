@@ -13,10 +13,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ThemedText } from "@/components/themed-text";
 import { Spacing } from "@/constants/theme";
+import type { PhotoSource } from "@/lib/photos";
 
 type PhotoViewerProps = {
   paths: string[];
-  urls: Record<string, string>;
+  sources: Record<string, PhotoSource>;
   name: string;
   // The photo to open on, or null when the viewer is closed.
   start: string | null;
@@ -27,7 +28,7 @@ type PhotoViewerProps = {
 // that was tapped.
 export function PhotoViewer({
   paths,
-  urls,
+  sources,
   name,
   start,
   onClose,
@@ -41,7 +42,7 @@ export function PhotoViewer({
       {start !== null && (
         <Photos
           paths={paths}
-          urls={urls}
+          sources={sources}
           name={name}
           initial={Math.max(0, paths.indexOf(start))}
           onClose={onClose}
@@ -53,7 +54,7 @@ export function PhotoViewer({
 
 function Photos({
   paths,
-  urls,
+  sources,
   name,
   initial,
   onClose,
@@ -80,7 +81,7 @@ function Photos({
         }
         renderItem={({ item, index: i }) => (
           <Image
-            source={{ uri: urls[item], cacheKey: item }}
+            source={sources[item] ?? null}
             style={{ width, height: "100%" }}
             contentFit="contain"
             accessibilityLabel={`Photo ${i + 1} of ${paths.length} of ${name}`}
