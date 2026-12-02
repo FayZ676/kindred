@@ -202,6 +202,10 @@ export function VoiceMessagePlayer({
       player.pause();
       return;
     }
+    // Out loud, even with the ring switch on silent, and from the speaker
+    // rather than the earpiece the session can be left on after recording.
+    // Leaves allowsRecording alone, so a recording in progress carries on.
+    await setAudioModeAsync({ playsInSilentMode: true, shouldRouteThroughEarpiece: false });
     if (!loaded) {
       setLoading(true);
       try {
