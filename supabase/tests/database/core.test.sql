@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(75);
+select plan(84);
 
 -- Start from no members, whatever seed.sql put in the local database.
 delete from auth.users;
@@ -202,6 +202,47 @@ select throws_ok(
 select pg_temp.login('00000000-0000-0000-0000-000000000010');
 select is((select count(*)::int from messages), 0, 'outsiders cannot read messages');
 select is((select count(*)::int from connections), 0, 'outsiders cannot read connections');
+
+-- Voice messages: Adam records one for Beth.
+select pg_temp.login('00000000-0000-0000-0000-00000000000a');
+select lives_ok(
+    $$ insert into storage.objects (bucket_id, name, owner_id)
+       select 'voice-messages', id::text || '/00000000-0000-0000-0000-00000000000a/hello.m4a', '00000000-0000-0000-0000-00000000000a' from connections $$,
+    'members upload a recording to a conversation they can message in');
+select throws_ok(
+    $$ insert into storage.objects (bucket_id, name, owner_id)
+       select 'voice-messages', id::text || '/00000000-0000-0000-0000-00000000000b/hello.m4a', '00000000-0000-0000-0000-00000000000a' from connections $$,
+    '42501', null, 'members cannot upload into the other member''s folder');
+select lives_ok(
+    $$ insert into messages (connection_id, sender_id, audio_path, audio_duration_ms)
+       select id, '00000000-0000-0000-0000-00000000000a', id::text || '/00000000-0000-0000-0000-00000000000a/hello.m4a', 4200 from connections $$,
+    'members send a voice message');
+select throws_ok(
+    $$ insert into messages (connection_id, sender_id, body, audio_path, audio_duration_ms)
+       select id, '00000000-0000-0000-0000-00000000000a', 'hi', id::text || '/00000000-0000-0000-0000-00000000000a/hello.m4a', 4200 from connections $$,
+    '23514', null, 'a message is text or voice, not both');
+select throws_ok(
+    $$ insert into messages (connection_id, sender_id, audio_path, audio_duration_ms)
+       select id, '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b/hello.m4a', 4200 from connections $$,
+    '23514', null, 'a voice message points into the sender''s own folder of that conversation');
+reset role;
+select is(
+    pg_temp.last_push('ExponentPushToken[beth]')->>'body', 'Sent a voice message',
+    'a voice message notifies the other member without a preview');
+select pg_temp.login('00000000-0000-0000-0000-00000000000b');
+select results_eq(
+    $$ select last_message, last_message_mine from get_connections() $$,
+    $$ values ('Voice message', false) $$,
+    'the inbox shows a voice message as such');
+select is(
+    (select count(*)::int from storage.objects where bucket_id = 'voice-messages'), 1,
+    'the other member can play the recording');
+select pg_temp.login('00000000-0000-0000-0000-000000000010');
+select is(
+    (select count(*)::int from storage.objects where bucket_id = 'voice-messages'), 0,
+    'outsiders cannot play recordings');
+reset role;
+delete from messages where audio_path is not null;
 
 -- Parting ways
 select pg_temp.login('00000000-0000-0000-0000-00000000000a');

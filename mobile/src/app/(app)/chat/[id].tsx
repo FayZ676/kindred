@@ -21,6 +21,7 @@ import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
+import { useVoiceRecorder, VoiceMessagePlayer, VoiceRecorderBar } from '@/components/voice-message';
 import { MaxContentWidth, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -30,6 +31,7 @@ import {
   useConversationStarters,
   useMessages,
   useSendMessage,
+  useSendVoiceMessage,
   useUnblock,
   type Connection,
   type Message,
@@ -278,7 +280,6 @@ function Conversation({ connection }: { connection: Connection }) {
   );
 }
 
-// Plain text, as in the mockups: theirs on the left, the member's own on the right.
 // A message bubble: the member's own filled on the right, the other
 // member's soft on the left. Messages in a row from the same sender sit close
 // together; a change of sender gets more room.
@@ -307,9 +308,17 @@ function MessageText({
             ? [styles.mine, { backgroundColor: theme.text }]
             : [styles.theirs, { backgroundColor: theme.backgroundElement }],
         ]}>
-        <ThemedText selectable style={[styles.messageText, mine && { color: theme.background }]}>
-          {message.body}
-        </ThemedText>
+        {message.audio_path ? (
+          <VoiceMessagePlayer
+            path={message.audio_path}
+            durationMs={message.audio_duration_ms ?? 0}
+            color={mine ? theme.background : theme.text}
+          />
+        ) : (
+          <ThemedText selectable style={[styles.messageText, mine && { color: theme.background }]}>
+            {message.body}
+          </ThemedText>
+        )}
       </Pressable>
     </View>
   );
@@ -318,6 +327,8 @@ function MessageText({
 function Composer({ connectionId }: { connectionId: string }) {
   const theme = useTheme();
   const send = useSendMessage(connectionId);
+  const sendVoice = useSendVoiceMessage(connectionId);
+  const voice = useVoiceRecorder();
   const { data: allStarters } = useConversationStarters();
   const [text, setText] = useState('');
   const [starters, setStarters] = useState<{ id: string; prompt: string }[] | null>(null);
@@ -338,7 +349,32 @@ function Composer({ connectionId }: { connectionId: string }) {
     });
   }
 
+  async function sendRecording() {
+    if (sendVoice.isPending) return;
+    const recording = await voice.finish();
+    if (!recording) return;
+    // On failure the recording stays, so Send can try again.
+    sendVoice.mutate(recording, {
+      onSuccess: () => voice.reset(recording),
+      onError: (e) => Alert.alert("Couldn't send", e.message),
+    });
+  }
+
   const border = { borderColor: theme.backgroundSelected };
+
+  if (voice.phase !== 'idle') {
+    return (
+      <View style={styles.composer}>
+        <VoiceRecorderBar
+          phase={voice.phase}
+          elapsedMs={voice.elapsedMs}
+          sending={sendVoice.isPending}
+          onDiscard={voice.discard}
+          onSend={sendRecording}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.composer}>
@@ -385,15 +421,22 @@ function Composer({ connectionId }: { connectionId: string }) {
             maxLength={4000}
             style={[styles.input, { color: theme.text }]}
           />
-          <Pressable
-            accessibilityRole="button"
-            onPress={submit}
-            disabled={!body || send.isPending}
-            hitSlop={8}>
-            <ThemedText type="smallBold" themeColor={body ? 'text' : 'textSecondary'}>
-              {send.isPending ? 'Sending…' : 'Send'}
-            </ThemedText>
-          </Pressable>
+          {body || send.isPending ? (
+            <Pressable accessibilityRole="button" onPress={submit} disabled={send.isPending} hitSlop={8}>
+              <ThemedText type="smallBold">{send.isPending ? 'Sending…' : 'Send'}</ThemedText>
+            </Pressable>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Record a voice message"
+              onPress={() => {
+                setStarters(null);
+                void voice.start();
+              }}
+              hitSlop={8}>
+              <SymbolView name={{ ios: 'mic', android: 'mic', web: 'mic' }} tintColor={theme.text} size={22} />
+            </Pressable>
+          )}
         </View>
       </View>
     </View>

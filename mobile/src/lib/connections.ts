@@ -7,9 +7,15 @@ import type { Database, Enums, Tables } from '@/lib/database.types';
 import { matchesKey } from '@/lib/profiles';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
+import { deleteVoiceMessage, uploadVoiceMessage } from '@/lib/voice';
 
 export type Connection = Database['public']['Functions']['get_connections']['Returns'][number];
-export type Message = Pick<Tables<'messages'>, 'id' | 'created_at' | 'connection_id' | 'sender_id' | 'body'>;
+// Text (body) or a voice recording (audio_path and audio_duration_ms), never both.
+export type Message = Pick<
+  Tables<'messages'>,
+  'id' | 'created_at' | 'connection_id' | 'sender_id' | 'body' | 'audio_path' | 'audio_duration_ms'
+>;
+const MESSAGE_COLUMNS = 'id, created_at, connection_id, sender_id, body, audio_path, audio_duration_ms';
 
 export const connectionsKey = ['connections'] as const;
 export const messagesKey = (connectionId: string) => ['messages', connectionId] as const;
@@ -49,7 +55,7 @@ export function useMessages(connectionId: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('messages')
-        .select('id, created_at, connection_id, sender_id, body')
+        .select(MESSAGE_COLUMNS)
         .eq('connection_id', connectionId)
         .order('created_at', { ascending: false })
         .limit(MESSAGE_LIMIT);
@@ -73,9 +79,40 @@ export function useSendMessage(connectionId: string) {
       const { data, error } = await supabase
         .from('messages')
         .insert({ connection_id: connectionId, sender_id: session!.user.id, body })
-        .select('id, created_at, connection_id, sender_id, body')
+        .select(MESSAGE_COLUMNS)
         .single();
       if (error) throw error;
+      return data;
+    },
+    onSuccess: (message) => {
+      addMessage(queryClient, message);
+      queryClient.invalidateQueries({ queryKey: connectionsKey });
+    },
+  });
+}
+
+// Uploads a finished recording and sends it as a message.
+export function useSendVoiceMessage(connectionId: string) {
+  const queryClient = useQueryClient();
+  const { session } = useSession();
+  return useMutation({
+    mutationFn: async (recording: { uri: string; durationMs: number }) => {
+      const senderId = session!.user.id;
+      const audioPath = await uploadVoiceMessage(connectionId, senderId, recording.uri);
+      const { data, error } = await supabase
+        .from('messages')
+        .insert({
+          connection_id: connectionId,
+          sender_id: senderId,
+          audio_path: audioPath,
+          audio_duration_ms: recording.durationMs,
+        })
+        .select(MESSAGE_COLUMNS)
+        .single();
+      if (error) {
+        await deleteVoiceMessage(audioPath);
+        throw error;
+      }
       return data;
     },
     onSuccess: (message) => {

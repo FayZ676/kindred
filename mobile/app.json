@@ -50,7 +50,7 @@
         {
           "photosPermission": "Kindred lets you choose photos for your profile.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "Kindred uses your microphone to record voice messages you choose to send."
         }
       ],
       "expo-notifications",
@@ -67,7 +67,16 @@
             "./assets/fonts/AveriaSerifLibre-Light.ttf"
           ]
         }
-      ]
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Kindred uses your microphone to record voice messages you choose to send.",
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

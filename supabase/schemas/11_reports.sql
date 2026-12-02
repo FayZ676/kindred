@@ -16,6 +16,9 @@ create table "reports" (
     -- body is copied here for that reason.
     "message_id" uuid,
     "message_body" text,
+    -- For a voice message, its recording. delete-account leaves reported
+    -- recordings in place.
+    "message_audio_path" text,
     -- Filled in by the team.
     "reviewed_at" timestamptz,
     "resolution" text,
@@ -71,14 +74,15 @@ begin
         end if;
     end if;
 
-    insert into public.reports (reporter_id, reported_id, reason, details, message_id, message_body)
+    insert into public.reports (reporter_id, reported_id, reason, details, message_id, message_body, message_audio_path)
     values (
         auth.uid(),
         report_member.member_id,
         report_member.reason,
         nullif(trim(report_member.details), ''),
         reported_message.id,
-        reported_message.body
+        reported_message.body,
+        reported_message.audio_path
     );
 
     insert into public.blocks (blocker_id, blocked_id)

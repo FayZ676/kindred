@@ -1,11 +1,24 @@
 -- A message within an accepted connection. History stays readable after the
 -- pair parts ways or blocks, but no new messages can be sent.
+--
+-- A message is either text (body) or a voice recording (audio_path and
+-- audio_duration_ms), never both. The recording lives in the voice-messages
+-- bucket under <connection id>/<sender id>/ (schemas/17_voice_messages.sql).
 create table "messages" (
     "id" uuid primary key default gen_random_uuid(),
     "created_at" timestamptz not null default now(),
     "connection_id" uuid not null references "connections" ("id") on delete cascade,
     "sender_id" uuid not null references "profiles" ("id") on delete cascade,
-    "body" text not null check (char_length(trim("body")) between 1 and 4000)
+    "body" text check (char_length(trim("body")) between 1 and 4000),
+    "audio_path" text,
+    -- Up to two minutes.
+    "audio_duration_ms" int check ("audio_duration_ms" between 1 and 120000),
+    constraint "messages_text_or_voice" check (("body" is null) <> ("audio_path" is null)),
+    constraint "messages_voice_has_duration" check (("audio_path" is null) = ("audio_duration_ms" is null)),
+    constraint "messages_voice_in_own_folder" check (
+        "audio_path" is null
+        or starts_with("audio_path", "connection_id"::text || '/' || "sender_id"::text || '/')
+    )
 );
 
 create index "messages_connection_idx" on "messages" ("connection_id", "created_at");
