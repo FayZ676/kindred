@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(84);
+select plan(86);
 
 -- Start from no members, whatever seed.sql put in the local database.
 delete from auth.users;
@@ -214,9 +214,17 @@ select throws_ok(
        select 'voice-messages', id::text || '/00000000-0000-0000-0000-00000000000b/hello.m4a', '00000000-0000-0000-0000-00000000000a' from connections $$,
     '42501', null, 'members cannot upload into the other member''s folder');
 select lives_ok(
-    $$ insert into messages (connection_id, sender_id, audio_path, audio_duration_ms)
-       select id, '00000000-0000-0000-0000-00000000000a', id::text || '/00000000-0000-0000-0000-00000000000a/hello.m4a', 4200 from connections $$,
-    'members send a voice message');
+    $$ insert into messages (connection_id, sender_id, audio_path, audio_duration_ms, audio_levels)
+       select id, '00000000-0000-0000-0000-00000000000a', id::text || '/00000000-0000-0000-0000-00000000000a/hello.m4a', 4200, '{0,40,100,20}' from connections $$,
+    'members send a voice message, with its waveform');
+select throws_ok(
+    $$ insert into messages (connection_id, sender_id, body, audio_levels)
+       select id, '00000000-0000-0000-0000-00000000000a', 'hi', '{10,20}' from connections $$,
+    '23514', null, 'only voice messages have a waveform');
+select throws_ok(
+    $$ insert into messages (connection_id, sender_id, audio_path, audio_duration_ms, audio_levels)
+       select id, '00000000-0000-0000-0000-00000000000a', id::text || '/00000000-0000-0000-0000-00000000000a/hello.m4a', 4200, '{0,101}' from connections $$,
+    '23514', null, 'waveform levels run from 0 to 100');
 select throws_ok(
     $$ insert into messages (connection_id, sender_id, body, audio_path, audio_duration_ms)
        select id, '00000000-0000-0000-0000-00000000000a', 'hi', id::text || '/00000000-0000-0000-0000-00000000000a/hello.m4a', 4200 from connections $$,

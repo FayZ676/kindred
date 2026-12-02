@@ -1,5 +1,9 @@
-// Voice messages in a conversation: the recorder the composer swaps in while
-// the member records, and the player shown in a message bubble.
+// Voice messages in a conversation: the recorder the composer turns into
+// while the member records, and the player shown in a message bubble.
+//
+// The recorder works like iMessage's: tap the mic and it records, with a live
+// waveform; stop to listen back before sending, or send straight away;
+// cancel to throw it away.
 import {
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
@@ -14,14 +18,37 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { CircleButton, PILL_BUTTON_SIZE, PillBar } from '@/components/ui/pill-bar';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDuration, MAX_VOICE_MESSAGE_MS, VOICE_RECORDING, voiceMessageUrl } from '@/lib/voice';
+import {
+  formatDuration,
+  MAX_VOICE_MESSAGE_MS,
+  resampleLevels,
+  VOICE_RECORDING,
+  voiceMessageUrl,
+} from '@/lib/voice';
 
 // Shorter than this is a slip of the finger, not a message.
 const MIN_VOICE_MESSAGE_MS = 1000;
+// How often the waveform takes a level while recording.
+const LEVEL_INTERVAL_MS = 100;
 
-export type Recording = { uri: string; durationMs: number };
+// `levels` are the loudness, 0–1, every LEVEL_INTERVAL_MS: its waveform.
+export type Recording = { uri: string; durationMs: number; levels: number[] };
+
+// Out loud, even with the ring switch on silent, and from the speaker rather
+// than the earpiece the session can be left on after recording. Leaves
+// allowsRecording alone, so a recording in progress carries on.
+function playOutLoud() {
+  return setAudioModeAsync({ playsInSilentMode: true, shouldRouteThroughEarpiece: false });
+}
+
+// The recorder's level, in decibels, as 0 (silence) to 1 (loud speech).
+function toLevel(metering: number | undefined): number {
+  if (metering === undefined) return 0;
+  return Math.min(1, Math.max(0, (metering + 50) / 40));
+}
 
 // Recording runs from start() until finish() or discard(). It stops by itself
 // at the length limit and waits, as 'recorded', to be sent or discarded.
@@ -34,6 +61,7 @@ export function useVoiceRecorder() {
   const [recordingPhase, setPhase] = useState<'idle' | 'recording' | 'recorded'>('idle');
   const phase = recordingPhase === 'recording' && limitReached ? 'recorded' : recordingPhase;
   const [recorded, setRecorded] = useState<Recording | null>(null);
+  const [levels, setLevels] = useState<number[]>([]);
 
   async function start() {
     const permission = await requestRecordingPermissionsAsync();
@@ -53,6 +81,7 @@ export function useVoiceRecorder() {
       await recorder.prepareToRecordAsync();
       recorder.record({ forDuration: MAX_VOICE_MESSAGE_MS / 1000 });
       setRecorded(null);
+      setLevels([]);
       setLimitReached(false);
       setPhase('recording');
     } catch (e) {
@@ -62,7 +91,7 @@ export function useVoiceRecorder() {
   }
 
   // Stops recording, if it is still going, and returns what was recorded:
-  // the recording to send.
+  // the recording to send or listen back to.
   async function finish(): Promise<Recording | null> {
     if (recordingPhase !== 'recording') return recorded;
     const durationMs = limitReached
@@ -75,7 +104,7 @@ export function useVoiceRecorder() {
       setPhase('idle');
       return null;
     }
-    const recording = { uri: recorder.uri, durationMs };
+    const recording = { uri: recorder.uri, durationMs, levels };
     setRecorded(recording);
     setPhase('recorded');
     return recording;
@@ -100,6 +129,17 @@ export function useVoiceRecorder() {
     setPhase('idle');
   }
 
+  // A level for the waveform every LEVEL_INTERVAL_MS while recording.
+  const capturing = recordingPhase === 'recording' && !limitReached;
+  useEffect(() => {
+    if (!capturing) return;
+    const id = setInterval(() => {
+      const level = toLevel(recorder.getStatus().metering);
+      setLevels((current) => [...current, level]);
+    }, LEVEL_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [capturing, recorder]);
+
   const elapsedMs =
     recordingPhase === 'recorded'
       ? (recorded?.durationMs ?? 0)
@@ -116,7 +156,7 @@ export function useVoiceRecorder() {
     };
   }, [recordingPhase]);
 
-  return { phase, elapsedMs, start, finish, discard, reset };
+  return { phase, elapsedMs, levels, recorded, start, finish, discard, reset };
 }
 
 function removeFile(uri: string | null) {
@@ -128,62 +168,176 @@ function removeFile(uri: string | null) {
   }
 }
 
-// What the composer shows while recording: discard on the left, then the
-// running time and Send.
+// What the composer turns into while recording: cancel, the waveform and
+// time, then stop (or, once stopped, play to listen back) and send.
 export function VoiceRecorderBar({
   phase,
   elapsedMs,
+  levels,
+  recorded,
   sending,
-  onDiscard,
+  onCancel,
+  onStop,
   onSend,
 }: {
   phase: 'recording' | 'recorded';
   elapsedMs: number;
+  levels: number[];
+  recorded: Recording | null;
   sending: boolean;
-  onDiscard: () => void;
+  onCancel: () => void;
+  onStop: () => void;
   onSend: () => void;
 }) {
   const theme = useTheme();
-  const border = { borderColor: theme.backgroundSelected };
+  const preview = useAudioPlayer(null);
+  const status = useAudioPlayerStatus(preview);
   const recording = phase === 'recording';
+
+  // Load the recording to listen back to once it is stopped.
+  const recordedUri = recorded?.uri;
+  useEffect(() => {
+    if (recordedUri) preview.replace({ uri: recordedUri });
+  }, [recordedUri, preview]);
+
+  useEffect(() => {
+    if (status.didJustFinish) void preview.seekTo(0);
+  }, [status.didJustFinish, preview]);
+
+  async function togglePreview() {
+    if (status.playing) {
+      preview.pause();
+      return;
+    }
+    await playOutLoud();
+    preview.play();
+  }
+
+  function send() {
+    preview.pause();
+    onSend();
+  }
+
+  const totalSeconds = status.duration > 0 ? status.duration : elapsedMs / 1000;
+  const progress = recording ? 1 : Math.min(1, status.currentTime / totalSeconds);
+  const shownMs = !recording && status.currentTime > 0 ? status.currentTime * 1000 : elapsedMs;
+
   return (
-    <View style={styles.recorderRow}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Discard voice message"
-        onPress={onDiscard}
+    <PillBar>
+      <CircleButton
+        icon={{ ios: 'xmark', android: 'close', web: 'close' }}
+        label="Cancel voice message"
+        onPress={onCancel}
         disabled={sending}
-        style={[styles.squareButton, border]}>
-        <SymbolView name={{ ios: 'trash', android: 'delete', web: 'delete' }} tintColor={theme.danger} size={22} />
-      </Pressable>
-      <View style={[styles.recorderBox, border]}>
-        <View style={[styles.dot, { backgroundColor: recording ? theme.danger : theme.textSecondary }]} />
+      />
+      <View style={styles.middle}>
+        <Waveform levels={levels} mode={recording ? 'live' : 'whole'} progress={progress} color={theme.text} />
         <ThemedText
-          type="smallBold"
-          style={styles.elapsed}
+          type="small"
+          themeColor="textSecondary"
+          style={styles.time}
           accessibilityLabel={`${recording ? 'Recording' : 'Recorded'}, ${formatDuration(elapsedMs)}`}>
-          {formatDuration(elapsedMs)}
+          {formatDuration(shownMs)}
         </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.flex} numberOfLines={1}>
-          {recording ? 'Recording…' : 'Ready to send'}
-        </ThemedText>
-        <Pressable accessibilityRole="button" onPress={onSend} disabled={sending} hitSlop={8}>
-          <ThemedText type="smallBold">{sending ? 'Sending…' : 'Send'}</ThemedText>
-        </Pressable>
       </View>
+      {recording ? (
+        <CircleButton
+          icon={{ ios: 'stop.fill', android: 'stop', web: 'stop' }}
+          label="Stop recording"
+          onPress={onStop}
+        />
+      ) : (
+        <CircleButton
+          icon={
+            status.playing
+              ? { ios: 'pause.fill', android: 'pause', web: 'pause' }
+              : { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' }
+          }
+          label={status.playing ? 'Pause' : 'Listen back'}
+          onPress={togglePreview}
+          disabled={sending}
+        />
+      )}
+      <CircleButton
+        icon={{ ios: 'arrow.up', android: 'arrow_upward', web: 'arrow_upward' }}
+        label="Send voice message"
+        onPress={send}
+        filled
+        busy={sending}
+      />
+    </PillBar>
+  );
+}
+
+const BAR_WIDTH = 3;
+const BAR_GAP = 3;
+const MAX_BAR_HEIGHT = 24;
+
+// Dots for silence, taller bars for louder sound, filling the width it is
+// given. 'live' shows the latest levels (0–1) arriving from the right;
+// 'whole' fits the whole recording in and lights up as far as `progress`
+// (0–1) has played.
+function Waveform({
+  levels,
+  mode,
+  progress,
+  color,
+  gap = BAR_GAP,
+  maxHeight = MAX_BAR_HEIGHT,
+}: {
+  levels: number[];
+  mode: 'live' | 'whole';
+  progress: number;
+  color: string;
+  gap?: number;
+  maxHeight?: number;
+}) {
+  const [width, setWidth] = useState(0);
+  const slots = Math.max(0, Math.floor((width + gap) / (BAR_WIDTH + gap)));
+
+  let shown: number[];
+  if (mode === 'live') {
+    const latest = levels.slice(-slots);
+    shown = [...Array<number>(slots - latest.length).fill(0), ...latest];
+  } else {
+    shown = resampleLevels(levels, slots);
+  }
+
+  return (
+    <View
+      style={[styles.waveform, { gap, height: maxHeight }]}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants">
+      {shown.map((level, i) => (
+        <View
+          key={i}
+          style={{
+            width: BAR_WIDTH,
+            height: BAR_WIDTH + level * (maxHeight - BAR_WIDTH),
+            borderRadius: BAR_WIDTH / 2,
+            backgroundColor: color,
+            opacity: (i + 1) / slots <= progress ? 1 : 0.35,
+          }}
+        />
+      ))}
     </View>
   );
 }
 
-// A voice message in its bubble: play or pause, how far through, and the time.
-// The recording is fetched the first time it is played.
+// A voice message in its bubble: play or pause, its waveform lighting up as
+// it plays, and the time. The recording is fetched the first time it is
+// played. Messages saved without levels show a row of dots.
 export function VoiceMessagePlayer({
   path,
   durationMs,
+  levels,
   color,
 }: {
   path: string;
   durationMs: number;
+  // As stored: 0–100.
+  levels: number[] | null;
   // The bubble's text color.
   color: string;
 }) {
@@ -202,10 +356,7 @@ export function VoiceMessagePlayer({
       player.pause();
       return;
     }
-    // Out loud, even with the ring switch on silent, and from the speaker
-    // rather than the earpiece the session can be left on after recording.
-    // Leaves allowsRecording alone, so a recording in progress carries on.
-    await setAudioModeAsync({ playsInSilentMode: true, shouldRouteThroughEarpiece: false });
+    await playOutLoud();
     if (!loaded) {
       setLoading(true);
       try {
@@ -251,10 +402,14 @@ export function VoiceMessagePlayer({
           />
         )}
       </Pressable>
-      <View style={styles.track}>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: 0.3 }]} />
-        <View style={[styles.trackFill, { backgroundColor: color, width: `${progress * 100}%` }]} />
-      </View>
+      <Waveform
+        levels={(levels ?? []).map((level) => level / 100)}
+        mode="whole"
+        progress={progress}
+        color={color}
+        gap={2}
+        maxHeight={22}
+      />
       <ThemedText type="small" style={[styles.time, { color }]}>
         {formatDuration(shownMs)}
       </ThemedText>
@@ -263,42 +418,22 @@ export function VoiceMessagePlayer({
 }
 
 const styles = StyleSheet.create({
-  flex: {
+  middle: {
     flex: 1,
-  },
-  recorderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.two,
-  },
-  squareButton: {
-    width: 48,
-    height: 48,
-    borderWidth: 1,
-    borderRadius: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  recorderBox: {
-    flex: 1,
-    height: 48,
-    borderWidth: 1,
-    borderRadius: Spacing.three,
+    height: PILL_BUTTON_SIZE,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.three,
     gap: Spacing.two,
+    paddingLeft: Spacing.one,
   },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  elapsed: {
-    fontVariant: ['tabular-nums'],
+  waveform: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    overflow: 'hidden',
   },
   player: {
-    width: 200,
+    width: 220,
     height: 32,
     flexDirection: 'row',
     alignItems: 'center',
@@ -309,15 +444,6 @@ const styles = StyleSheet.create({
     height: 32,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  track: {
-    flex: 1,
-    height: 3,
-    borderRadius: 1.5,
-    overflow: 'hidden',
-  },
-  trackFill: {
-    height: '100%',
   },
   time: {
     minWidth: 36,

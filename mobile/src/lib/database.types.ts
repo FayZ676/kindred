@@ -209,6 +209,7 @@ export type Database = {
       messages: {
         Row: {
           audio_duration_ms: number | null
+          audio_levels: number[] | null
           audio_path: string | null
           body: string | null
           connection_id: string
@@ -218,6 +219,7 @@ export type Database = {
         }
         Insert: {
           audio_duration_ms?: number | null
+          audio_levels?: number[] | null
           audio_path?: string | null
           body?: string | null
           connection_id: string
@@ -227,6 +229,7 @@ export type Database = {
         }
         Update: {
           audio_duration_ms?: number | null
+          audio_levels?: number[] | null
           audio_path?: string | null
           body?: string | null
           connection_id?: string

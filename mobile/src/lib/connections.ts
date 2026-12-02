@@ -7,15 +7,16 @@ import type { Database, Enums, Tables } from '@/lib/database.types';
 import { matchesKey } from '@/lib/profiles';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
-import { deleteVoiceMessage, uploadVoiceMessage } from '@/lib/voice';
+import { deleteVoiceMessage, storedLevels, uploadVoiceMessage } from '@/lib/voice';
 
 export type Connection = Database['public']['Functions']['get_connections']['Returns'][number];
-// Text (body) or a voice recording (audio_path and audio_duration_ms), never both.
+// Text (body) or a voice recording (audio_path, audio_duration_ms and, for
+// its waveform, audio_levels), never both.
 export type Message = Pick<
   Tables<'messages'>,
-  'id' | 'created_at' | 'connection_id' | 'sender_id' | 'body' | 'audio_path' | 'audio_duration_ms'
+  'id' | 'created_at' | 'connection_id' | 'sender_id' | 'body' | 'audio_path' | 'audio_duration_ms' | 'audio_levels'
 >;
-const MESSAGE_COLUMNS = 'id, created_at, connection_id, sender_id, body, audio_path, audio_duration_ms';
+const MESSAGE_COLUMNS = 'id, created_at, connection_id, sender_id, body, audio_path, audio_duration_ms, audio_levels';
 
 export const connectionsKey = ['connections'] as const;
 export const messagesKey = (connectionId: string) => ['messages', connectionId] as const;
@@ -96,7 +97,7 @@ export function useSendVoiceMessage(connectionId: string) {
   const queryClient = useQueryClient();
   const { session } = useSession();
   return useMutation({
-    mutationFn: async (recording: { uri: string; durationMs: number }) => {
+    mutationFn: async (recording: { uri: string; durationMs: number; levels: number[] }) => {
       const senderId = session!.user.id;
       const audioPath = await uploadVoiceMessage(connectionId, senderId, recording.uri);
       const { data, error } = await supabase
@@ -106,6 +107,7 @@ export function useSendVoiceMessage(connectionId: string) {
           sender_id: senderId,
           audio_path: audioPath,
           audio_duration_ms: recording.durationMs,
+          audio_levels: storedLevels(recording.levels),
         })
         .select(MESSAGE_COLUMNS)
         .single();

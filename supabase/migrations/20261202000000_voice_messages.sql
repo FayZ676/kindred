@@ -4,8 +4,13 @@
 alter table "messages" alter column "body" drop not null;
 alter table "messages" add column "audio_path" text;
 alter table "messages" add column "audio_duration_ms" int check ("audio_duration_ms" between 1 and 120000);
+alter table "messages" add column "audio_levels" smallint[] check (
+    array_length("audio_levels", 1) between 1 and 64
+    and 0 <= all ("audio_levels") and 100 >= all ("audio_levels")
+);
 alter table "messages" add constraint "messages_text_or_voice" check (("body" is null) <> ("audio_path" is null));
 alter table "messages" add constraint "messages_voice_has_duration" check (("audio_path" is null) = ("audio_duration_ms" is null));
+alter table "messages" add constraint "messages_levels_only_for_voice" check ("audio_levels" is null or "audio_path" is not null);
 alter table "messages" add constraint "messages_voice_in_own_folder" check (
     "audio_path" is null
     or starts_with("audio_path", "connection_id"::text || '/' || "sender_id"::text || '/')
