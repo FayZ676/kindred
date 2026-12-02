@@ -208,21 +208,30 @@ export type Database = {
       }
       messages: {
         Row: {
-          body: string
+          audio_duration_ms: number | null
+          audio_levels: number[] | null
+          audio_path: string | null
+          body: string | null
           connection_id: string
           created_at: string
           id: string
           sender_id: string
         }
         Insert: {
-          body: string
+          audio_duration_ms?: number | null
+          audio_levels?: number[] | null
+          audio_path?: string | null
+          body?: string | null
           connection_id: string
           created_at?: string
           id?: string
           sender_id: string
         }
         Update: {
-          body?: string
+          audio_duration_ms?: number | null
+          audio_levels?: number[] | null
+          audio_path?: string | null
+          body?: string | null
           connection_id?: string
           created_at?: string
           id?: string
@@ -430,6 +439,7 @@ export type Database = {
           created_at: string
           details: string | null
           id: string
+          message_audio_path: string | null
           message_body: string | null
           message_id: string | null
           reason: Database["public"]["Enums"]["report_reason"]
@@ -442,6 +452,7 @@ export type Database = {
           created_at?: string
           details?: string | null
           id?: string
+          message_audio_path?: string | null
           message_body?: string | null
           message_id?: string | null
           reason: Database["public"]["Enums"]["report_reason"]
@@ -454,6 +465,7 @@ export type Database = {
           created_at?: string
           details?: string | null
           id?: string
+          message_audio_path?: string | null
           message_body?: string | null
           message_id?: string | null
           reason?: Database["public"]["Enums"]["report_reason"]

@@ -41,7 +41,7 @@ as $$
         o.name,
         extract(year from age(o.birthday))::int,
         o.profile_photo_path,
-        m.body,
+        coalesce(m.body, 'Voice message'),
         m.created_at,
         m.sender_id = auth.uid(),
         coalesce(u.unread, 0),

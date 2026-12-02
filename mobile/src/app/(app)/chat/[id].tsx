@@ -21,6 +21,8 @@ import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
+import { CircleButton, PILL_BUTTON_SIZE, PillBar } from '@/components/ui/pill-bar';
+import { useVoiceRecorder, VoiceMessagePlayer, VoiceRecorderBar } from '@/components/voice-message';
 import { MaxContentWidth, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -30,6 +32,7 @@ import {
   useConversationStarters,
   useMessages,
   useSendMessage,
+  useSendVoiceMessage,
   useUnblock,
   type Connection,
   type Message,
@@ -72,6 +75,8 @@ function Conversation({ connection }: { connection: Connection }) {
   const userId = useSession().session?.user.id;
   const { data: messages = [] } = useMessages(connection.connection_id);
   const [menuOpen, setMenuOpen] = useState(false);
+  const { data: allStarters } = useConversationStarters();
+  const [starters, setStarters] = useState<Starter[] | null>(null);
   const block = useBlock();
   const unblock = useUnblock();
   const name = connection.member_name;
@@ -155,6 +160,12 @@ function Conversation({ connection }: { connection: Connection }) {
       : [action({ label: `View ${name}'s profile`, icon: 'person.crop.circle', onPress: viewProfile })]),
     ...(open
       ? [
+          action({
+            label: 'Conversation starters',
+            icon: 'lightbulb',
+            // A fresh handful each time.
+            onPress: () => setStarters(shuffle(allStarters ?? []).slice(0, STARTERS_SHOWN)),
+          }),
           action({
             label: 'Part ways',
             icon: 'hand.wave',
@@ -257,8 +268,8 @@ function Conversation({ connection }: { connection: Connection }) {
           ListEmptyComponent={
             open ? (
               <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-                You&apos;re connected with {name}. Say hello, or tap the light bulb for a question to start
-                with.
+                You&apos;re connected with {name}. Say hello, or find a question to start with in the
+                menu.
               </ThemedText>
             ) : undefined
           }
@@ -267,7 +278,11 @@ function Conversation({ connection }: { connection: Connection }) {
           {blocked ? (
             <BlockedBanner name={name} onUnblock={confirmUnblock} unblocking={unblock.isPending} />
           ) : open ? (
-            <Composer connectionId={connection.connection_id} />
+            <Composer
+              connectionId={connection.connection_id}
+              starters={starters}
+              onCloseStarters={() => setStarters(null)}
+            />
           ) : (
             <PartingNote connection={connection} />
           )}
@@ -278,7 +293,6 @@ function Conversation({ connection }: { connection: Connection }) {
   );
 }
 
-// Plain text, as in the mockups: theirs on the left, the member's own on the right.
 // A message bubble: the member's own filled on the right, the other
 // member's soft on the left. Messages in a row from the same sender sit close
 // together; a change of sender gets more room.
@@ -303,30 +317,47 @@ function MessageText({
         accessibilityHint={mine ? undefined : 'Long press to report'}
         style={[
           styles.bubble,
+          message.audio_path && styles.voiceBubble,
           mine
             ? [styles.mine, { backgroundColor: theme.text }]
             : [styles.theirs, { backgroundColor: theme.backgroundElement }],
         ]}>
-        <ThemedText selectable style={[styles.messageText, mine && { color: theme.background }]}>
-          {message.body}
-        </ThemedText>
+        {message.audio_path ? (
+          <VoiceMessagePlayer
+            path={message.audio_path}
+            durationMs={message.audio_duration_ms ?? 0}
+            levels={message.audio_levels}
+            color={mine ? theme.background : theme.text}
+          />
+        ) : (
+          <ThemedText selectable style={[styles.messageText, mine && { color: theme.background }]}>
+            {message.body}
+          </ThemedText>
+        )}
       </Pressable>
     </View>
   );
 }
 
-function Composer({ connectionId }: { connectionId: string }) {
+type Starter = { id: string; prompt: string };
+
+// One rounded bar: the message, the mic, and send. Tapping the mic turns the
+// bar into the voice recorder. Conversation starters, opened from the menu,
+// show above it.
+function Composer({
+  connectionId,
+  starters,
+  onCloseStarters,
+}: {
+  connectionId: string;
+  starters: Starter[] | null;
+  onCloseStarters: () => void;
+}) {
   const theme = useTheme();
   const send = useSendMessage(connectionId);
-  const { data: allStarters } = useConversationStarters();
+  const sendVoice = useSendVoiceMessage(connectionId);
+  const voice = useVoiceRecorder();
   const [text, setText] = useState('');
-  const [starters, setStarters] = useState<{ id: string; prompt: string }[] | null>(null);
-  const startersOpen = starters !== null;
-
-  function toggleStarters() {
-    // A fresh handful each time the panel opens.
-    setStarters(startersOpen ? null : shuffle(allStarters ?? []).slice(0, STARTERS_SHOWN));
-  }
 
   const body = text.trim();
 
@@ -338,19 +369,61 @@ function Composer({ connectionId }: { connectionId: string }) {
     });
   }
 
-  const border = { borderColor: theme.backgroundSelected };
+  async function sendRecording() {
+    if (sendVoice.isPending) return;
+    const recording = await voice.finish();
+    if (!recording) return;
+    // On failure the recording stays, so Send can try again.
+    sendVoice.mutate(recording, {
+      onSuccess: () => voice.reset(recording),
+      onError: (e) => Alert.alert("Couldn't send", e.message),
+    });
+  }
+
+  if (voice.phase !== 'idle') {
+    return (
+      <View style={styles.composer}>
+        <VoiceRecorderBar
+          phase={voice.phase}
+          elapsedMs={voice.elapsedMs}
+          levels={voice.levels}
+          recorded={voice.recorded}
+          sending={sendVoice.isPending}
+          onCancel={voice.discard}
+          onStop={() => void voice.finish()}
+          onSend={sendRecording}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.composer}>
       {starters && starters.length > 0 && (
-        <View style={[styles.starters, border]}>
+        <View style={[styles.starters, { borderColor: theme.backgroundSelected }]}>
+          <View style={styles.startersHeader}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Questions to start with
+            </ThemedText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Hide conversation starters"
+              onPress={onCloseStarters}
+              hitSlop={12}>
+              <SymbolView
+                name={{ ios: 'xmark', android: 'close', web: 'close' }}
+                tintColor={theme.textSecondary}
+                size={16}
+              />
+            </Pressable>
+          </View>
           {starters.map((s) => (
             <Pressable
               key={s.id}
               accessibilityRole="button"
               onPress={() => {
                 setText(s.prompt);
-                setStarters(null);
+                onCloseStarters();
               }}
               style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
               <ThemedText style={styles.starter}>{s.prompt}</ThemedText>
@@ -358,44 +431,34 @@ function Composer({ connectionId }: { connectionId: string }) {
           ))}
         </View>
       )}
-      <View style={styles.inputRow}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={startersOpen ? 'Hide conversation starters' : 'Show conversation starters'}
-          onPress={toggleStarters}
-          style={[styles.bulb, border]}>
-          <SymbolView
-            name={{
-              ios: startersOpen ? 'lightbulb.fill' : 'lightbulb',
-              android: 'lightbulb',
-              web: 'lightbulb',
-            }}
-            tintColor={theme.text}
-            size={22}
-          />
-        </Pressable>
-        <View style={[styles.inputBox, border]}>
-          <TextInput
-            accessibilityLabel="Message"
-            placeholder="Send a message"
-            placeholderTextColor={theme.textSecondary}
-            value={text}
-            onChangeText={setText}
-            multiline
-            maxLength={4000}
-            style={[styles.input, { color: theme.text }]}
-          />
-          <Pressable
-            accessibilityRole="button"
-            onPress={submit}
-            disabled={!body || send.isPending}
-            hitSlop={8}>
-            <ThemedText type="smallBold" themeColor={body ? 'text' : 'textSecondary'}>
-              {send.isPending ? 'Sending…' : 'Send'}
-            </ThemedText>
-          </Pressable>
-        </View>
-      </View>
+      <PillBar>
+        <TextInput
+          accessibilityLabel="Message"
+          placeholder="Send a message"
+          placeholderTextColor={theme.textSecondary}
+          value={text}
+          onChangeText={setText}
+          multiline
+          maxLength={4000}
+          style={[styles.input, { color: theme.text }]}
+        />
+        <CircleButton
+          icon={{ ios: 'mic', android: 'mic', web: 'mic' }}
+          label="Record a voice message"
+          onPress={() => {
+            onCloseStarters();
+            void voice.start();
+          }}
+        />
+        <CircleButton
+          icon={{ ios: 'arrow.up', android: 'arrow_upward', web: 'arrow_upward' }}
+          label="Send"
+          onPress={submit}
+          filled
+          disabled={!body}
+          busy={send.isPending}
+        />
+      </PillBar>
     </View>
   );
 }
@@ -485,6 +548,11 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.two + 2,
     borderRadius: 20,
   },
+  // A voice message holds icons and bars, not text, so it centres evenly.
+  voiceBubble: {
+    paddingTop: Spacing.two,
+    paddingBottom: Spacing.two,
+  },
   theirs: {
     alignSelf: 'flex-start',
   },
@@ -510,40 +578,25 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.three,
   },
+  startersHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  input: {
+    flex: 1,
+    minHeight: PILL_BUTTON_SIZE,
+    maxHeight: 120,
+    paddingHorizontal: Spacing.two,
+    paddingTop: 10,
+    paddingBottom: 10,
+    fontFamily: Type.regular,
+    fontSize: 16,
+  },
   starter: {
     fontFamily: Type.bold,
     fontSize: 16,
     lineHeight: 22,
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.two,
-  },
-  bulb: {
-    width: 48,
-    height: 48,
-    borderWidth: 1,
-    borderRadius: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inputBox: {
-    flex: 1,
-    minHeight: 48,
-    borderWidth: 1,
-    borderRadius: Spacing.three,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.three,
-    gap: Spacing.two,
-  },
-  input: {
-    flex: 1,
-    maxHeight: 120,
-    paddingVertical: Spacing.two,
-    fontFamily: Type.regular,
-    fontSize: 16,
   },
   parting: {
     margin: Spacing.three,

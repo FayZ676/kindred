@@ -105,7 +105,11 @@ begin
     perform public.notify_member(
         recipient,
         sender_name,
-        case when char_length(new.body) > 140 then left(new.body, 139) || '…' else new.body end,
+        case
+            when new.body is null then 'Sent a voice message'
+            when char_length(new.body) > 140 then left(new.body, 139) || '…'
+            else new.body
+        end,
         jsonb_build_object('type', 'message', 'connection_id', new.connection_id),
         (select coalesce(sum(u.unread), 0)::int from public.unread_counts_for(recipient) u)
     );
